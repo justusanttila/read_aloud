@@ -4,9 +4,11 @@ project(runner LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "local_speech_example")
+set(BINARY_NAME "read_aloud_example")
 # The unique GTK application identifier for this application. See:
 # https://wiki.gnome.org/HowDoI/ChooseApplicationID
+# The folder with the downloaded voices has this name, so it keeps the
+# package's first one.
 set(APPLICATION_ID "dev.anttila.local_speech_example")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent

@@ -1,5 +1,5 @@
-name: local_speech
-description: Reads English text aloud on the device, one sentence at a time, with Kokoro or Supertonic 3.
+name: read_aloud
+description: Reads English text aloud one sentence at a time, with a voice on the device or one that a service makes.
 version: 0.1.0
 publish_to: 'none'
 

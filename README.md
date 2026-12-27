@@ -1,14 +1,12 @@
-# local_speech
+# read_aloud
 
-A Flutter package that reads English text aloud on the device: no server, no
-API key, and no connection once a voice is downloaded. It knows nothing about
+A Flutter package that reads English text aloud. With a voice on the device it
+needs no server, no API key, and no connection once the voice is downloaded;
+with one from a service, the user's own key. It knows nothing about
 books, chapters or scripts; an app gives it text and gets audio back, one
 sentence at a time, with where each sentence stands in the text.
 
-It can also have the voice made by a service, with the user's own key, for a
-device that is too slow or for a voice it doesn't have.
-
-## Voices
+## Voices on the device
 
 | Model | Download | Reads | Licence |
 | --- | --- | --- | --- |

@@ -153,7 +153,9 @@ class OnlineSpeech implements SpeechMaker {
     request.headers
       ..contentType = ContentType.json
       ..set(HttpHeaders.authorizationHeader, 'Bearer $apiKey');
-    request.add(body);
+    request
+      ..contentLength = body.length
+      ..add(body);
     final response = await request.close();
     final bytes = BytesBuilder(copy: false);
     await response.forEach(bytes.add);

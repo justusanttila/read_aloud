@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:local_speech/src/english/numbers.dart';
+import 'package:read_aloud/src/english/numbers.dart';
 
 void main() {
   test('numbers in words', () {

@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:local_speech/local_speech.dart';
-import 'package:local_speech/src/english/romaji.dart';
+import 'package:read_aloud/read_aloud.dart';
+import 'package:read_aloud/src/english/romaji.dart';
 
 void main() {
   late EnglishPronouncer pronouncer;

@@ -1,5 +1,5 @@
-import 'package:local_speech/local_speech.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:read_aloud/read_aloud.dart';
 
 import 'comparison.dart';
 

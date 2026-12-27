@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:local_speech/src/english/sentences.dart';
+import 'package:read_aloud/src/english/sentences.dart';
 
 List<String> split(String text) => [
   for (final sentence in splitSentences(text)) sentence.of(text),

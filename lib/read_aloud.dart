@@ -1,4 +1,4 @@
-/// Reads English text aloud on the device.
+/// Reads English text aloud, on the device or through a service.
 ///
 /// Pick a [SpeechModel], download its files with a [ModelStore], open it as
 /// a [SpeechEngine] and hand the engine to a [SpeechReader], which gives the

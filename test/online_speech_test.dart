@@ -3,8 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:local_speech/local_speech.dart';
-import 'package:local_speech/src/online/audio_bytes.dart';
+import 'package:read_aloud/read_aloud.dart';
+import 'package:read_aloud/src/online/audio_bytes.dart';
 
 import 'tone_mp3.dart';
 

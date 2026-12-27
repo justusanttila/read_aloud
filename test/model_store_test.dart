@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:local_speech/local_speech.dart';
 import 'package:path/path.dart' as p;
+import 'package:read_aloud/read_aloud.dart';
 
 /// Sends every request to [server], whatever its address.
 class _Redirecting implements HttpClient {

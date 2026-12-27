@@ -89,12 +89,14 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
+            // The folder with the downloaded voices is named after the company and
+            // the product, so the product keeps the package's first name.
             VALUE "CompanyName", "dev.anttila" "\0"
-            VALUE "FileDescription", "local_speech_example" "\0"
+            VALUE "FileDescription", "read_aloud_example" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "local_speech_example" "\0"
+            VALUE "InternalName", "read_aloud_example" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 dev.anttila. All rights reserved." "\0"
-            VALUE "OriginalFilename", "local_speech_example.exe" "\0"
+            VALUE "OriginalFilename", "read_aloud_example.exe" "\0"
             VALUE "ProductName", "local_speech_example" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

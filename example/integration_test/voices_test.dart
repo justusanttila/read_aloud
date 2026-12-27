@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:local_speech/local_speech.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:read_aloud/read_aloud.dart';
 
 /// Reads with the real models, which are downloaded first unless the
-/// comparison app already has them. With LOCAL_SPEECH_WAVS set to a folder,
+/// comparison app already has them. With READ_ALOUD_WAVS set to a folder,
 /// what they read is kept there to listen to.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -53,7 +53,7 @@ void main() {
             '${sentence.madeIn.inMilliseconds} ms',
           );
         }
-        final folder = Platform.environment['LOCAL_SPEECH_WAVS'];
+        final folder = Platform.environment['READ_ALOUD_WAVS'];
         if (folder != null) {
           for (final (i, sentence) in sentences.indexed) {
             await File(

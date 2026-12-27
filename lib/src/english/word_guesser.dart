@@ -49,7 +49,7 @@ class WordGuesser {
     AssetBundle? bundle,
   }) async {
     final data = await (bundle ?? rootBundle).load(
-      'packages/local_speech/assets/english/${accent.asset}_guesser.bin.gz',
+      'packages/read_aloud/assets/english/${accent.asset}_guesser.bin.gz',
     );
     return WordGuesser.decode(data.buffer.asUint8List(), accent: accent);
   }

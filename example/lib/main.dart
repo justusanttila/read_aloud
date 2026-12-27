@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:local_speech/local_speech.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:read_aloud/read_aloud.dart';
 
 import 'comparison.dart';
 import 'passages.dart';

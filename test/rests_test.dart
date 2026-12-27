@@ -1,8 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:local_speech/local_speech.dart';
-import 'package:local_speech/src/rests.dart';
+import 'package:read_aloud/read_aloud.dart';
+import 'package:read_aloud/src/rests.dart';
 
 /// Sound of 1000 samples a second that is loud and quiet in turn, for the
 /// given milliseconds each.

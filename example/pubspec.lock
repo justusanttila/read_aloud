@@ -268,13 +268,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.1"
-  local_speech:
-    dependency: "direct main"
-    description:
-      path: ".."
-      relative: true
-    source: path
-    version: "0.1.0"
   logging:
     dependency: transitive
     description:
@@ -427,6 +420,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.1"
+  read_aloud:
+    dependency: "direct main"
+    description:
+      path: ".."
+      relative: true
+    source: path
+    version: "0.1.0"
   record_use:
     dependency: transitive
     description:

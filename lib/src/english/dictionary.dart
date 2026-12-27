@@ -25,7 +25,7 @@ class EnglishDictionary {
     final files = [
       for (final name in ['gold', 'silver'])
         (await assets.load(
-          'packages/local_speech/assets/english/${accent.asset}_$name.json.gz',
+          'packages/read_aloud/assets/english/${accent.asset}_$name.json.gz',
         )).buffer.asUint8List(),
     ];
     return Isolate.run(() => EnglishDictionary.decode(files[0], files[1]));

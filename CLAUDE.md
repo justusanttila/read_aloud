@@ -1,6 +1,7 @@
-# local_speech
+# read_aloud
 
-A Flutter package that reads English aloud on the device, for any app.
+A Flutter package that reads English aloud, for any app: with a voice
+on the device, or one that a service makes.
 README.md says how it works and where things are.
 
 ## Checks

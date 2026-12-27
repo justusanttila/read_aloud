@@ -1,7 +1,7 @@
-name: local_speech_example
-description: Compares the voices of local_speech side by side.
+name: read_aloud_example
+description: Compares the voices of read_aloud side by side.
 publish_to: 'none'
-version: 1.3.0+4
+version: 1.3.1+5
 
 environment:
   sdk: ^3.12.1
@@ -9,7 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  local_speech:
+  read_aloud:
     path: ..
   # Material widgets, which Flutter 3.50 moved out of the SDK.
   material_ui: ^1.1.0

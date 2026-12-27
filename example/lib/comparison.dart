@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:local_speech/local_speech.dart';
+import 'package:read_aloud/read_aloud.dart';
 
 /// Read once before the first measured sentence, so loading the model
 /// doesn't count against its speed.

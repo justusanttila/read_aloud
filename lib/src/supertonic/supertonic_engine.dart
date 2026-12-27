@@ -18,7 +18,7 @@ const _normalSpeed = 1.05;
 
 /// Supertonic 3 reads plain text. It works out how long the sentence takes,
 /// starts from noise of that length and refines it step by step into sound.
-class SupertonicEngine implements SpeechEngine {
+class SupertonicEngine extends SpeechEngine {
   SupertonicEngine._(
     this.model,
     this._directory,

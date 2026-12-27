@@ -5,6 +5,9 @@ API key, and no connection once a voice is downloaded. It knows nothing about
 books, chapters or scripts; an app gives it text and gets audio back, one
 sentence at a time, with where each sentence stands in the text.
 
+It can also have the voice made by a service, with the user's own key, for a
+device that is too slow or for a voice it doesn't have.
+
 ## Voices
 
 | Model | Download | Reads | Licence |
@@ -60,6 +63,22 @@ and says which one the voice is at. `wavBytes` makes a WAV file instead. The
 player needs no codecs, so an app that plays nothing else with flutter_soloud
 can leave them out of its build, as `example/pubspec.yaml` does.
 
+`SpeechMemory` keeps the last ten minutes or so of audio, so that going back
+in the text needs no waiting: read from `memory.over(engine, name: ...)`.
+
+## Voices from a service
+
+```dart
+const service = OnlineSpeechService.openRouter; // or venice
+final models = await OnlineSpeechModel.of(service); // needs no key
+final speech = OnlineSpeech(service, models.first, apiKey: key);
+SpeechReader(speech, atOnce: 3).read(text, voice: models.first.voices.first.id);
+```
+
+The text read is sent to the service, a sentence at a time, and the user pays
+it. An app has to say both. Models that need a recording to copy are left out,
+as are voices whose names say they read another language.
+
 ## Comparison app
 
 `example/` is a desktop app that reads the same text with two voices side by
@@ -84,6 +103,8 @@ comparison app* workflow makes a copy that needs no Flutter.
   dictionary lacks: rules for Japanese names, two known words put together,
   and a small network for the rest.
 - `lib/src/files/`: the models with their checksums, and their download.
+- `lib/src/online/`: the services, their models and prices, and reading the
+  audio they send.
 - `lib/src/runtime/`: the only code that names the ONNX plugin.
 
 ## Not there yet

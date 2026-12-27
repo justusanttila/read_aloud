@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:local_speech/local_speech.dart';
 
 /// Makes a second of sound with half a second of silence on both sides.
-class _Engine implements SpeechEngine {
+class _Engine extends SpeechEngine {
   final read = <String>[];
 
   @override

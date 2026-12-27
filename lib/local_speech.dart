@@ -2,7 +2,8 @@
 ///
 /// Pick a [SpeechModel], download its files with a [ModelStore], open it as
 /// a [SpeechEngine] and hand the engine to a [SpeechReader], which gives the
-/// audio back one sentence at a time.
+/// audio back one sentence at a time. An [OnlineSpeech] takes the engine's
+/// place where a service makes the voice.
 library;
 
 export 'src/english/accent.dart';
@@ -14,7 +15,10 @@ export 'src/english/word_guesser.dart' show WordGuesser;
 export 'src/files/model_store.dart'
     show DownloadCancelled, DownloadProgress, ModelStore;
 export 'src/files/speech_model.dart';
+export 'src/online/online_model.dart';
+export 'src/online/online_speech.dart';
 export 'src/reader.dart';
 export 'src/speech_engine.dart';
+export 'src/speech_memory.dart';
 export 'src/speech_player.dart';
 export 'src/wav.dart' show wavBytes;

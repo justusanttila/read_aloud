@@ -28,7 +28,7 @@ const _headSize = 64;
 /// Chatterbox Turbo reads plain text in a voice it is given a recording of.
 /// It makes the speech one short sound after another, each picked with all
 /// before it in mind, and turns the row of sounds into audio at the end.
-class ChatterboxEngine implements SpeechEngine {
+class ChatterboxEngine extends SpeechEngine {
   ChatterboxEngine._(
     this.model,
     this._directory,

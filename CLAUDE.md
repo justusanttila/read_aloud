@@ -12,6 +12,9 @@ README.md says how it works and where things are.
   (`flutter test integration_test -d linux` in `example/`, under `xvfb-run`
   in a cloud session). It downloads 1.6 GB the first time. Run it after
   changing an engine, the runtime or the model list.
+- `example/integration_test/player_test.dart` tries the player and the MP3
+  reading without any models; it needs a sound card or a null sink. Run it
+  after changing either.
 - Builds run only when started by hand; never add push triggers.
 - After adding or removing an asset, raise the version in
   `example/pubspec.yaml` in the same commit. Flutter otherwise reuses the old

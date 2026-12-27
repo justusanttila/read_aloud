@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:typed_data';
 
 import 'english/sentences.dart';
@@ -24,7 +25,7 @@ class SpokenSentence {
   /// How long to wait before the next sentence.
   final Duration pauseAfter;
 
-  /// How long the device took to make it.
+  /// How long it took to make.
   final Duration madeIn;
 }
 
@@ -32,9 +33,14 @@ class SpokenSentence {
 /// sentences are read together with their neighbours, and one too long for
 /// the model is made in pieces, cut at commas.
 class SpeechReader {
-  const SpeechReader(this.engine);
+  const SpeechReader(this.engine, {this.atOnce = 1});
 
-  final SpeechEngine engine;
+  final SpeechMaker engine;
+
+  /// How many sentences are made at the same time. A model on the device
+  /// takes one after another; a service that answers slowly keeps up when it
+  /// is asked for the next ones early.
+  final int atOnce;
 
   /// The sentences of [text] as they are ready, in order. The next one is
   /// made while the last is with the listener. Pausing the subscription stops
@@ -50,38 +56,59 @@ class SpeechReader {
     double pauses = 1,
   }) async* {
     // A faster voice rests less too.
-    final restScale = engine.model.hasSpeed ? pauses / speed : pauses;
+    final restScale = engine.hasSpeed ? pauses / speed : pauses;
     bool fits(String text) => engine.fits(text, voice: voice);
-    for (final sentence in joinShort(text, splitSentences(text), fits)) {
-      final parts = engine.stopsAtEllipsis
-          ? [sentence]
-          : cutAtEllipses(text, sentence);
-      final pieces = [for (final part in parts) ...cutToFit(text, part, fits)];
-      for (final piece in pieces) {
-        final watch = Stopwatch()..start();
-        final audio = await engine.speak(
-          withoutStackedQuotes(piece.of(text)),
-          voice: voice,
-          speed: speed,
-          steps: steps,
-        );
-        watch.stop();
-        if (audio == null) continue;
-        yield SpokenSentence(
-          start: piece.start,
-          end: piece.end,
-          audio: stretchRests(
-            _withoutSilence(audio),
-            piece.of(text),
-            scale: restScale,
-          ),
-          pauseAfter: _pause(
-            restScale *
-                restAfter(text, piece, endsSentence: piece.end == sentence.end),
-          ),
-          madeIn: watch.elapsed,
-        );
+    final sentences = joinShort(text, splitSentences(text), fits);
+    final pieces = [
+      for (final sentence in sentences)
+        for (final part
+            in engine.stopsAtEllipsis
+                ? [sentence]
+                : cutAtEllipses(text, sentence))
+          for (final piece in cutToFit(text, part, fits))
+            (piece, endsSentence: piece.end == sentence.end),
+    ].iterator;
+
+    Future<(SpeechAudio?, Duration)> make(TextSentence piece) async {
+      final watch = Stopwatch()..start();
+      final audio = await engine.speak(
+        withoutStackedQuotes(piece.of(text)),
+        voice: voice,
+        speed: speed,
+        steps: steps,
+      );
+      return (audio, watch.elapsed);
+    }
+
+    final making =
+        Queue<
+          (
+            (TextSentence, {bool endsSentence}),
+            Future<(SpeechAudio?, Duration)>,
+          )
+        >();
+    while (true) {
+      while (making.length < atOnce && pieces.moveNext()) {
+        // One that fails is told of when its turn comes, if it does.
+        making.add((pieces.current, make(pieces.current.$1)..ignore()));
       }
+      if (making.isEmpty) return;
+      final ((piece, :endsSentence), made) = making.removeFirst();
+      final (audio, madeIn) = await made;
+      if (audio == null) continue;
+      yield SpokenSentence(
+        start: piece.start,
+        end: piece.end,
+        audio: stretchRests(
+          _withoutSilence(audio),
+          piece.of(text),
+          scale: restScale,
+        ),
+        pauseAfter: _pause(
+          restScale * restAfter(text, piece, endsSentence: endsSentence),
+        ),
+        madeIn: madeIn,
+      );
     }
   }
 }

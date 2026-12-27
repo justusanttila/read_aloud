@@ -65,12 +65,17 @@ class SpeechPlayer {
   /// Plays [sentences] to the end, or until [stop]. [onMade] is called for
   /// each sentence once its audio is ready, [onStart] when the voice gets to
   /// it, and [onWaited] when the voice had to stop until more was made.
-  /// Meanwhile [ahead] and [heard] say how it is doing.
+  /// Meanwhile [ahead] and [heard] say how it is doing. When [sentences]
+  /// fails, what was made before is still played, and then the error thrown.
+  ///
+  /// After [stop] it returns once the sentence being made is done, so that
+  /// the engine is free, or at once without [waitsForMaking].
   Future<void> play(
     Stream<SpokenSentence> sentences, {
     required void Function(SpokenSentence) onStart,
     void Function(SpokenSentence)? onMade,
     void Function(Duration)? onWaited,
+    bool waitsForMaking = true,
   }) async {
     _stopped = _paused = false;
     _made = _place = Duration.zero;
@@ -85,6 +90,7 @@ class SpeechPlayer {
     final wait = Stopwatch();
     var count = 0;
     AudioSource? sound;
+    (Object, StackTrace)? failure;
 
     void follow() {
       if (_voice == null) return;
@@ -141,10 +147,15 @@ class SpeechPlayer {
           _making?.pause();
         }
       },
-      onError: (Object error) {
-        if (!ended.isCompleted) {
-          ended.completeError(StateError('The voice stopped: $error'));
+      onError: (Object error, StackTrace trace) {
+        if (_stopped) return;
+        if (sound == null) {
+          if (!ended.isCompleted) ended.completeError(error, trace);
+          return;
         }
+        failure = (error, trace);
+        soloud.setDataIsEnded(sound!);
+        start();
       },
       onDone: () {
         if (_stopped) return;
@@ -163,18 +174,26 @@ class SpeechPlayer {
     );
     try {
       await ended.future;
+      if (failure case (final error, final trace) when !_stopped) {
+        Error.throwWithStackTrace(error, trace);
+      }
     } finally {
       following.cancel();
       _stopped = true;
       _voice = null;
       if (sound != null) await soloud.disposeSource(sound!, fadeOut: _fade);
-      await making.cancel();
+      final cancelled = making.cancel();
+      if (waitsForMaking) {
+        await cancelled;
+      } else {
+        cancelled.ignore();
+      }
       _making = null;
       _ended = null;
     }
   }
 
-  /// Stops at once. [play] returns when the sentence being made is done.
+  /// Stops at once.
   Future<void> stop() async {
     _stopped = true;
     final ended = _ended;

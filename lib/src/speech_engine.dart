@@ -40,9 +40,36 @@ class SpeechAudio {
   );
 }
 
+/// Turns a sentence into audio: a model on the device ([SpeechEngine]) or one
+/// that a service runs.
+abstract class SpeechMaker {
+  /// Whether the voice can be made faster or slower.
+  bool get hasSpeed;
+
+  /// Whether [text] fits in one run of the model when [voice] reads it.
+  /// Longer text has to be cut before [speak].
+  bool fits(String text, {required String voice});
+
+  /// Whether the voice stops at an ellipsis. One that runs on is given the
+  /// text up to it alone, so that there is a rest.
+  bool get stopsAtEllipsis;
+
+  /// Makes the audio of one sentence, or null when nothing in it can be read
+  /// aloud. A [speed] of 1 is the model's normal pace, and the only one of a
+  /// model without [hasSpeed]. [steps] is how many times a model that refines
+  /// its sound does so, null for the model's usual number
+  /// ([SpeechModel.usualSteps]); the other models don't use it.
+  Future<SpeechAudio?> speak(
+    String text, {
+    required String voice,
+    double speed = 1,
+    int? steps,
+  });
+}
+
 /// A loaded voice model. Every model is used through this, whatever it needs
 /// inside, so an app can switch between them freely.
-abstract class SpeechEngine {
+abstract class SpeechEngine implements SpeechMaker {
   /// Opens [model] from the files [store] has downloaded.
   ///
   /// [threads] limits how many processor threads it uses; null leaves that
@@ -92,25 +119,8 @@ abstract class SpeechEngine {
 
   SpeechModel get model;
 
-  /// Whether [text] fits in one run of the model when [voice] reads it.
-  /// Longer text has to be cut before [speak].
-  bool fits(String text, {required String voice});
-
-  /// Whether the voice stops at an ellipsis. One that runs on is given the
-  /// text up to it alone, so that there is a rest.
-  bool get stopsAtEllipsis;
-
-  /// Makes the audio of one sentence, or null when nothing in it can be read
-  /// aloud. A [speed] of 1 is the model's normal pace, and the only one of a
-  /// model without [SpeechModel.hasSpeed]. [steps] is how many
-  /// times a model that refines its sound does so, null for the model's usual
-  /// number ([SpeechModel.usualSteps]); the other models don't use it.
-  Future<SpeechAudio?> speak(
-    String text, {
-    required String voice,
-    double speed = 1,
-    int? steps,
-  });
+  @override
+  bool get hasSpeed => model.hasSpeed;
 
   /// Frees the model's memory. The engine can't be used afterwards.
   Future<void> close();

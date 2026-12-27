@@ -17,7 +17,7 @@ const _styleSize = 256;
 
 /// Kokoro takes sound symbols, a voice and a speed, and gives the audio in
 /// one run.
-class KokoroEngine implements SpeechEngine {
+class KokoroEngine extends SpeechEngine {
   KokoroEngine._(
     this.model,
     this._directory,

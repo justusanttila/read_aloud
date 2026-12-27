@@ -1,9 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_speech/local_speech.dart';
+import 'package:local_speech/src/chatterbox/chatterbox_text.dart';
+import 'package:local_speech/src/chatterbox/sound_picker.dart';
 import 'package:local_speech/src/runtime/neural_runtime.dart';
 import 'package:local_speech/src/supertonic/supertonic_text.dart';
 import 'package:path/path.dart' as p;
@@ -21,6 +24,11 @@ class _Tensor implements Tensor {
       Float32List.fromList([for (final value in values) value.toDouble()]);
 
   @override
+  Future<List<int>> toIntegers() async => [
+    for (final value in values) value.toInt(),
+  ];
+
+  @override
   Future<void> dispose() async => runtime.held--;
 }
 
@@ -30,6 +38,10 @@ class _Runtime implements NeuralRuntime {
 
   /// What a model gives back, by its file name.
   final answers = <String, List<num>>{};
+
+  /// The same for a model that has named outputs or answers to its inputs.
+  final replies =
+      <String, Map<String, List<num>> Function(Map<String, List<num>>)>{};
 
   @override
   Future<NeuralModel> open(String path, {int? threads}) async =>
@@ -60,6 +72,11 @@ class _Model implements NeuralModel {
       name,
       inputs.map((key, value) => MapEntry(key, (value as _Tensor).values)),
     ));
+    if (runtime.replies[name] case final reply?) {
+      return reply(
+        runtime.runs.last.$2,
+      ).map((name, values) => MapEntry(name, _Tensor(values, runtime)));
+    }
     return {
       'out': _Tensor(runtime.answers[name] ?? [0], runtime),
     };
@@ -182,4 +199,91 @@ void main() {
       '<en>"Wait", he said... laugh at once.</en>',
     );
   });
+
+  test('Chatterbox picks sound after sound until the voice ends', () async {
+    await write('chatterbox-turbo/tokenizer.json', utf8.encode(_tokenizer));
+    await write(
+      'chatterbox-turbo/voices/default.wav',
+      wavBytes(SpeechAudio(Float32List(4), 24000)),
+    );
+    // Two numbers for each token, the token itself first.
+    runtime.replies['embed_tokens_q4.onnx'] = (inputs) => {
+      'inputs_embeds': [
+        for (final token in inputs['input_ids']!) ...[token, 0],
+      ],
+    };
+    runtime.replies['speech_encoder_q4.onnx'] = (_) => {
+      'audio_features': [-1, -1],
+      'audio_tokens': [11, 12],
+      'speaker_embeddings': [21],
+      'speaker_features': [31],
+    };
+    const sounds = [500, 600, 6562];
+    var step = 0;
+    runtime.replies['language_model_q4.onnx'] = (inputs) {
+      final length = inputs['position_ids']!.length;
+      final scores = List.filled(6563 * length, 0.0);
+      scores[6563 * (length - 1) + sounds[step++]] = 100;
+      return {
+        'logits': scores,
+        for (var layer = 0; layer < 24; layer++)
+          for (final part in ['key', 'value']) 'present.$layer.$part': [step],
+      };
+    };
+    runtime.answers['conditional_decoder_q4.onnx'] = [0.1, 0.2, 0.3];
+    final engine = await SpeechEngine.open(
+      SpeechModel.chatterboxTurbo,
+      ModelStore(root),
+      runtime: runtime,
+    );
+
+    final audio = await engine.speak('hi', voice: 'default');
+
+    final steps = [
+      for (final (name, inputs) in runtime.runs)
+        if (name == 'language_model_q4.onnx') inputs,
+    ];
+    // The speaker's manner, "Hi." and the end marks, then each sound alone.
+    expect(steps[0]['inputs_embeds'], [-1, -1, 7, 0, 2, 0, 9, 0, 9, 0]);
+    expect(steps[1]['inputs_embeds'], [500, 0]);
+    expect(steps[2]['inputs_embeds'], [600, 0]);
+    expect(steps[2]['position_ids'], [6]);
+    expect(steps[2]['attention_mask'], hasLength(7));
+    expect(steps[2]['past_key_values.23.value'], [2]);
+    final (_, decoded) = runtime.runs.last;
+    expect(decoded['speech_tokens'], [11, 12, 500, 600, 4299, 4299, 4299]);
+    expect(decoded['speaker_features'], [31]);
+    expect(audio!.samples, hasLength(3));
+
+    await engine.close();
+    expect(runtime.held, 0, reason: 'everything is given back');
+  });
+
+  test('Chatterbox splits words into the pieces it knows', () {
+    final tokenizer = ChatterboxTokenizer.decode(_tokenizer);
+    expect(tokenizer.encode('Hi.'), [7, 2, 9, 9]);
+    expect(tokenizer.encode('H[laugh]i i'), [0, 8, 1, 3, 1, 9, 9]);
+  });
+
+  test('Chatterbox gets text that starts and ends like a sentence', () {
+    expect(chatterboxText('“wait—” she said—oh…'), '"wait," she said, oh...');
+    expect(chatterboxText('two  words'), 'Two words.');
+  });
+
+  test('sounds are picked by chance among the likely ones', () {
+    final scores = Float32List(100)
+      ..[3] = 20
+      ..[4] = 20;
+    final picker = SoundPicker(Random(1));
+    final picked = {for (var i = 0; i < 50; i++) picker.pick(scores)};
+    expect(picked, {3, 4});
+  });
 }
+
+/// Knows the letters "H", "i" and ".", and "Hi" as one piece.
+const _tokenizer = '''
+{"model": {"vocab": {"H": 0, "i": 1, ".": 2, "Ġ": 3, "Hi": 7},
+           "merges": ["H i"]},
+ "added_tokens": [{"id": 8, "content": "[laugh]"},
+                  {"id": 9, "content": "<|endoftext|>"}]}
+''';

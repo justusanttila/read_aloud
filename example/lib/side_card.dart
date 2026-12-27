@@ -69,17 +69,18 @@ class SideCard extends StatelessWidget {
                 ),
               ],
             ),
-            SliderSetting(
-              label: 'Speed',
-              value: side.speed,
-              min: 0.5,
-              max: 2,
-              divisions: 30,
-              shown: asTimes(side.speed, 2),
-              onChanged: comparison.busy
-                  ? null
-                  : (speed) => comparison.change(side, speed: speed),
-            ),
+            if (model.hasSpeed)
+              SliderSetting(
+                label: 'Speed',
+                value: side.speed,
+                min: 0.5,
+                max: 2,
+                divisions: 30,
+                shown: asTimes(side.speed, 2),
+                onChanged: comparison.busy
+                    ? null
+                    : (speed) => comparison.change(side, speed: speed),
+              ),
             if (side.steps case final steps?)
               SliderSetting(
                 label: 'Steps',

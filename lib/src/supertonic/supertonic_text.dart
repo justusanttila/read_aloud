@@ -19,7 +19,9 @@ String supertonicText(String text) {
   var result = unorm.nfkd(text).replaceAll(_emoji, '');
   _replacements.forEach((from, to) => result = result.replaceAll(from, to));
   // It runs straight through a dash, but stops at a comma.
-  result = result.replaceAll(RegExp(r'\s*(?:[—―]|--)\s*'), ', ');
+  result = result
+      .replaceAll(RegExp('\\s*(?:[—―]|--)(?=["\'])'), ',')
+      .replaceAll(RegExp(r'\s*(?:[—―]|--)\s*'), ', ');
   // The model reads anything in angle brackets as an instruction.
   result = result
       .replaceAll(RegExp('[<>]'), ' ')

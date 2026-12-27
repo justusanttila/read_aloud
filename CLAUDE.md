@@ -10,7 +10,7 @@ README.md says how it works and where things are.
 - `flutter test` needs no models, network or sound card.
 - `example/integration_test/voices_test.dart` reads with the real models
   (`flutter test integration_test -d linux` in `example/`, under `xvfb-run`
-  in a cloud session). It downloads 850 MB the first time. Run it after
+  in a cloud session). It downloads 1.6 GB the first time. Run it after
   changing an engine, the runtime or the model list.
 - Builds run only when started by hand; never add push triggers.
 - After adding or removing an asset, raise the version in

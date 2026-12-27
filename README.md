@@ -12,12 +12,18 @@ sentence at a time, with where each sentence stands in the text.
 | Kokoro | 336 MB | Sound symbols, looked up in the dictionary | Apache 2.0 |
 | Kokoro, compressed | 103 MB | The same | Apache 2.0 |
 | Supertonic 3, 5 steps | 401 MB | Plain text | OpenRAIL-M |
+| Chatterbox Turbo, 4-bit | 726 MB | Plain text | MIT |
 
 Compressed is a smaller download, not a faster voice: on the processors tried
 so far it was slower than the full one. An app that offers Supertonic has to
 make the licence's use restrictions part of its own terms, give its users the
 licence (it is downloaded with the model) and label the audio as made by a
 machine.
+
+Chatterbox reads in the voice of a recording, has no speed setting, and acts
+out `[laugh]`, `[sigh]` and the like. It is slower than playback on the
+processors tried so far. Its makers' own code marks the audio with a watermark
+that can't be heard; this package doesn't.
 
 ## Use
 
@@ -65,7 +71,7 @@ comparison app* workflow makes a copy that needs no Flutter.
 ## What is where
 
 - `lib/src/speech_engine.dart`: the one interface to every model;
-  `kokoro/` and `supertonic/` are behind it.
+  `kokoro/`, `supertonic/` and `chatterbox/` are behind it.
 - `lib/src/reader.dart`: a text of any length, sentence by sentence.
 - `lib/src/english/`: cutting into sentences, the dictionary, the lookup that
   turns words into Kokoro's sound symbols, and the guesser for words the

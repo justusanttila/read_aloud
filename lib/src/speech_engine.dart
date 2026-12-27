@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'chatterbox/chatterbox_engine.dart';
 import 'english/pronouncer.dart';
 import 'files/model_store.dart';
 import 'files/speech_model.dart';
@@ -59,6 +60,13 @@ abstract class SpeechEngine {
           runtime: runtime,
           threads: threads,
         );
+      case SpeechModelKind.chatterbox:
+        return ChatterboxEngine.open(
+          model,
+          directory,
+          runtime: runtime,
+          threads: threads,
+        );
       case SpeechModelKind.supertonic:
         return SupertonicEngine.open(
           model,
@@ -80,7 +88,8 @@ abstract class SpeechEngine {
   bool get stopsAtEllipsis;
 
   /// Makes the audio of one sentence, or null when nothing in it can be read
-  /// aloud. A [speed] of 1 is the model's normal pace. [steps] is how many
+  /// aloud. A [speed] of 1 is the model's normal pace, and the only one of a
+  /// model without [SpeechModel.hasSpeed]. [steps] is how many
   /// times a model that refines its sound does so, null for the model's usual
   /// number ([SpeechModel.usualSteps]); the other models don't use it.
   Future<SpeechAudio?> speak(

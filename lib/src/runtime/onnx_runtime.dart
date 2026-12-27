@@ -60,5 +60,10 @@ class _OnnxTensor implements Tensor {
   }
 
   @override
+  Future<List<int>> toIntegers() async => [
+    for (final value in await _value.asFlattenedList()) (value as num).toInt(),
+  ];
+
+  @override
   Future<void> dispose() => _value.dispose();
 }

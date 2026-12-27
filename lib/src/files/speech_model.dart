@@ -1,18 +1,26 @@
 import '../speech_engine.dart' show SpeechVoice;
 
 /// Which engine a model runs in.
-enum SpeechModelKind { kokoro, supertonic }
+enum SpeechModelKind { kokoro, supertonic, chatterbox }
 
 /// One file of a model, checked against its size and SHA-256 after download.
 class ModelFile {
-  const ModelFile(this.path, this.bytes, this.sha256, {String? remotePath})
-    : remotePath = remotePath ?? path;
+  const ModelFile(
+    this.path,
+    this.bytes,
+    this.sha256, {
+    String? remotePath,
+    this.source,
+  }) : remotePath = remotePath ?? path;
 
   /// Where it is kept, under the model's directory.
   final String path;
 
-  /// Where it is under [SpeechModel.source].
+  /// Where it is under [source].
   final String remotePath;
+
+  /// The address it is downloaded from, where that isn't its model's.
+  final String? source;
 
   final int bytes;
   final String sha256;
@@ -32,6 +40,7 @@ class SpeechModel {
     required this.voices,
     required this.files,
     this.usualSteps,
+    this.hasSpeed = true,
   });
 
   /// Stable, so apps can save which model was chosen.
@@ -59,12 +68,15 @@ class SpeechModel {
   /// longer and sounds cleaner. Null for a model that makes it in one go.
   final int? usualSteps;
 
+  /// Whether the voice can be made faster or slower.
+  final bool hasSpeed;
+
   int get bytes => files.fold(0, (sum, file) => sum + file.bytes);
 
   /// Whether it reads sound symbols rather than plain text.
   bool get needsPronouncer => kind == SpeechModelKind.kokoro;
 
-  static const all = [kokoro, kokoroCompressed, supertonic3];
+  static const all = [kokoro, kokoroCompressed, supertonic3, chatterboxTurbo];
 
   static const kokoro = SpeechModel._(
     id: 'kokoro',
@@ -221,6 +233,79 @@ class SpeechModel {
         'voice_styles/M5.json',
         291469,
         'dd22b92740314321f8ae11c5e87f8dd60d060f15dd3a632b5adf77f471f77af2',
+      ),
+    ],
+  );
+
+  /// The 4-bit version. It reads in the voice of a recording; the one here
+  /// comes from its makers.
+  static const chatterboxTurbo = SpeechModel._(
+    id: 'chatterbox-turbo-q4',
+    name: 'Chatterbox Turbo',
+    kind: SpeechModelKind.chatterbox,
+    directory: 'chatterbox-turbo',
+    mainFile: 'onnx/language_model_q4.onnx',
+    hasSpeed: false,
+    source:
+        'https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX/resolve/'
+        'd21799bd0354adb85e348b8a0442a8405110a2cf',
+    licence: 'MIT',
+    licenceUrl: 'https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX',
+    voices: [SpeechVoice('default', 'Default')],
+    files: [
+      ModelFile(
+        'onnx/embed_tokens_q4.onnx',
+        2844,
+        'fd6ba1d22902e8f539d3dd6d7c1c44b98ebb4c84ebbb5e47fcb826ddcf667561',
+      ),
+      ModelFile(
+        'onnx/embed_tokens_q4.onnx_data',
+        37286384,
+        'f54a51e234b509b64c3a03bb79e1149fba7e2eba6c2d9c222f18883379e1f5d8',
+      ),
+      ModelFile(
+        'onnx/language_model_q4.onnx',
+        274572,
+        'b39d03d3f8b943b9e60c6fce3fb41191dbc1df4589f913291db1e214eef669b1',
+      ),
+      ModelFile(
+        'onnx/language_model_q4.onnx_data',
+        204456572,
+        '2c029dc0acf48752473d8c74c72b5ceaaad76b9886fe106eaf2022142d5b5d5e',
+      ),
+      ModelFile(
+        'onnx/conditional_decoder_q4.onnx',
+        2179022,
+        'dccb7a6cea3472dc7f7d070eeb70ade18e6327fb4ec61a3d62cf211bfed90ea2',
+      ),
+      ModelFile(
+        'onnx/conditional_decoder_q4.onnx_data',
+        246397384,
+        'b5c5317e0b79a1a19dd3d5e2b2091ea06b15716716ab801a54eaeb906c6971ec',
+      ),
+      ModelFile(
+        'onnx/speech_encoder_q4.onnx',
+        1200346,
+        '37956c20b67bed85a0da4bc83509d67b5969a1b257d1c546516a5236a17ad71e',
+      ),
+      ModelFile(
+        'onnx/speech_encoder_q4.onnx_data',
+        229560112,
+        '58956db217c6443e49c91bdd54d7cf76b4a243f225c748b7bf746459fc27bc7d',
+      ),
+      ModelFile(
+        'tokenizer.json',
+        3562272,
+        '3f04e34bea22f9144d1a19151154095bc9ce0430bf421304f5797e716288a906',
+      ),
+      ModelFile(
+        'voices/default.wav',
+        714320,
+        '3ebc531cdaba358a327099c1c4f0448026719957bcf4d8e9868767f227e02f4e',
+        remotePath: 'default_voice.wav',
+        source:
+            'https://huggingface.co/onnx-community/chatterbox-ONNX/resolve/'
+            '3cab09af388d3f02bba43443fce88c1f4525ac43',
       ),
     ],
   );

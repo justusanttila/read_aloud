@@ -112,7 +112,7 @@ class ModelStore {
     if (received < file.bytes) {
       final response = await _get(
         client,
-        Uri.parse('${model.source}/${file.remotePath}'),
+        Uri.parse('${file.source ?? model.source}/${file.remotePath}'),
         from: received,
       );
       if (response.statusCode == HttpStatus.ok) received = 0;

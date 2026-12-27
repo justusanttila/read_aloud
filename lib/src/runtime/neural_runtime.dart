@@ -24,6 +24,8 @@ abstract class NeuralModel {
 abstract class Tensor {
   Future<Float32List> toFloats();
 
+  Future<List<int>> toIntegers();
+
   Future<void> dispose();
 }
 

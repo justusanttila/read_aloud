@@ -28,4 +28,5 @@ flutter:
   assets:
     - assets/english/us_gold.json.gz
     - assets/english/us_silver.json.gz
+    - assets/english/us_guesser.bin.gz
     - assets/english/LICENSE-misaki.txt

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_speech/local_speech.dart';
+import 'package:local_speech/src/english/romaji.dart';
 
 void main() {
   late EnglishPronouncer pronouncer;
@@ -75,5 +76,71 @@ void main() {
 
   test('quotes and dashes become the ones Kokoro knows', () {
     expect(say('"Well" - he said--"no..."'), matches('^“.*” — .*—“.*…”\$'));
+  });
+
+  group('with the guesser', () {
+    late EnglishPronouncer guessing;
+    setUpAll(() {
+      guessing = EnglishPronouncer(
+        pronouncer.dictionary,
+        guesser: WordGuesser.decode(
+          File('assets/english/us_guesser.bin.gz').readAsBytesSync(),
+        ),
+      );
+    });
+
+    test('the network answers as the original does', () {
+      final guesser = guessing.guesser!;
+      expect(guesser.guess('Tamriel'), 'tˈæmɹiəl');
+      expect(guesser.guess('Vorngard'), 'vˈɔɹŋɡəɹd');
+      expect(guesser.guess("Kael'thir"), 'kˈiləθˌɪɹ');
+      expect(guesser.guess('Merryweather'), 'mˌɛɹiwˈɛðəɹ');
+    });
+
+    test('unknown words are read, and reported as guesses', () {
+      const text = 'Then Aldric’s half-Vorngard blade met Rin’ll.';
+      final result = guessing.pronounce(text);
+      expect(result.unread, isEmpty);
+      expect(result.guessed.map((word) => word.text), [
+        'Aldric',
+        'Vorngard',
+        'Rin',
+      ]);
+      for (final word in result.guessed) {
+        expect(text.substring(word.start, word.end), word.text);
+      }
+      expect(result.symbols, contains('ˈɔldɹɪks '));
+      expect(result.symbols, endsWith('ɹˈɪnəl.'));
+    });
+
+    String guess(String word) =>
+        guessing.pronounce(word).guessed.single.symbols;
+
+    test('Japanese names follow Japanese spelling', () {
+      expect(guess('Shirogane'), 'ʃˌiɹOɡˈɑnA');
+      expect(guess('Kyouko'), 'kjˈOkO');
+      expect(guess('Hyakkimaru'), 'hjˌɑkimˈɑɹu');
+      expect(guess('Tōkarin'), guess('Tokarin'));
+      expect(guess('KAZUYA'), guess('Kazuya'));
+      // Not Japanese, though made of similar syllables.
+      expect(pronounceRomaji('Demihuman'), isNull);
+      expect(pronounceRomaji('Haeun'), isNull);
+      expect(pronounceRomaji('Rin'), isNull);
+    });
+
+    test('a name made of two known words sounds like them', () {
+      expect(guess('Guildmaster'), 'ɡˈɪldmˌæstəɹ');
+      expect(guess('manastone'), 'mˈɑnəstˌOn');
+    });
+
+    test('St. is read as saint, not guessed', () {
+      final result = guessing.pronounce('St. Mary');
+      expect(result.guessed, isEmpty);
+      expect(result.symbols, startsWith('sˈAnt'));
+    });
+
+    test('other scripts are still skipped', () {
+      expect(guessing.pronounce('Ask 田中.').unread.single.text, '田中');
+    });
   });
 }

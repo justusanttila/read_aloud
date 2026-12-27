@@ -7,8 +7,14 @@ library;
 
 export 'src/english/dictionary.dart' show EnglishDictionary;
 export 'src/english/pronouncer.dart'
-    show EnglishPronouncer, Pronunciation, UnreadReason, UnreadWord;
+    show
+        EnglishPronouncer,
+        GuessedWord,
+        Pronunciation,
+        UnreadReason,
+        UnreadWord;
 export 'src/english/sentences.dart' show TextSentence, splitSentences;
+export 'src/english/word_guesser.dart' show WordGuesser;
 export 'src/files/model_store.dart'
     show DownloadCancelled, DownloadProgress, ModelStore;
 export 'src/files/speech_model.dart';

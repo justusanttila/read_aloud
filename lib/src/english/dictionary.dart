@@ -39,6 +39,13 @@ class EnglishDictionary {
 
   Object? silver(String word) => _find(_silver, word);
 
+  /// The sound of [word] if it is an everyday word written just like this and
+  /// always sounds the same.
+  String? plain(String word) {
+    final sound = _gold[word];
+    return sound is String ? sound : null;
+  }
+
   /// A word at the start of a sentence is found by its small letters, and a
   /// name written small by its capital.
   static Object? _find(Map<String, Object?> words, String word) {

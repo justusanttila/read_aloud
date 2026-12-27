@@ -13,7 +13,7 @@ import 'story_field.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final support = await getApplicationSupportDirectory();
-  final pronouncer = EnglishPronouncer(await EnglishDictionary.load());
+  final pronouncer = await EnglishPronouncer.load();
   final store = ModelStore(Directory(p.join(support.path, 'voices')));
   runApp(ComparisonApp(comparison: Comparison(store, pronouncer)));
 }
@@ -122,10 +122,10 @@ class _ComparisonPageState extends State<ComparisonPage> {
                     _Threads(comparison: comparison),
                   ],
                 ),
-                _Unread(
+                _Unsure(
                   pronunciation: _story.pronunciation,
-                  onPick: (word) {
-                    _story.select(word);
+                  onPick: (start, end) {
+                    _story.select(start, end);
                     _storyFocus.requestFocus();
                   },
                 ),
@@ -258,50 +258,85 @@ class _Threads extends StatelessWidget {
   );
 }
 
-/// The words Kokoro skips, each once, with how often it comes up.
-class _Unread extends StatelessWidget {
-  const _Unread({required this.pronunciation, required this.onPick});
+/// The words the dictionary lacks: those Kokoro guesses and those it skips.
+class _Unsure extends StatelessWidget {
+  const _Unsure({required this.pronunciation, required this.onPick});
 
   final Pronunciation pronunciation;
-  final ValueChanged<UnreadWord> onPick;
+  final void Function(int start, int end) onPick;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final total = pronunciation.wordCount;
+    final style = Theme.of(context).textTheme.titleSmall;
+    final Pronunciation(:guessed, :unread, wordCount: total) = pronunciation;
     if (total == 0) return const SizedBox.shrink();
-    final unread = pronunciation.unread;
-    final counts = <String, int>{};
-    final firsts = <String, UnreadWord>{};
-    for (final word in unread) {
-      counts.update(word.text, (count) => count + 1, ifAbsent: () => 1);
-      firsts.putIfAbsent(word.text, () => word);
+    final known = total - guessed.length - unread.length;
+    if (known == total) {
+      return Text('The dictionary has every word.', style: style);
     }
-    final covered = (100 * (total - unread.length) / total).toStringAsFixed(1);
+    final covered = (100 * known / total).toStringAsFixed(1);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
-        Text(
-          unread.isEmpty
-              ? 'The dictionary has every word.'
-              : 'Kokoro skips these. The dictionary has $covered% of the text.',
-          style: theme.textTheme.titleSmall,
-        ),
-        if (unread.any((word) => word.reason == UnreadReason.number))
-          Text('Numbers aren’t read yet.', style: theme.textTheme.bodySmall),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final MapEntry(key: word, value: count) in counts.entries)
-              ActionChip(
-                visualDensity: VisualDensity.compact,
-                label: Text(count == 1 ? word : '$word  $count'),
-                onPressed: () => onPick(firsts[word]!),
-              ),
-          ],
-        ),
+        Text('The dictionary has $covered% of the text.', style: style),
+        if (guessed.isNotEmpty) ...[
+          const Text('Kokoro guesses these from their spelling:'),
+          _Words(
+            words: [
+              for (final word in guessed)
+                (word.text, word.start, word.end, word.symbols),
+            ],
+            onPick: onPick,
+          ),
+        ],
+        if (unread.isNotEmpty) ...[
+          Text(
+            unread.any((word) => word.reason == UnreadReason.number)
+                ? 'Kokoro skips these. Numbers aren’t read yet:'
+                : 'Kokoro skips these:',
+          ),
+          _Words(
+            words: [
+              for (final word in unread)
+                (word.text, word.start, word.end, null),
+            ],
+            onPick: onPick,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Each word once, with how often it comes up. Pressing one selects it in
+/// the text, and resting on it shows the sounds it is read with.
+class _Words extends StatelessWidget {
+  const _Words({required this.words, required this.onPick});
+
+  /// The word, its place, and its sounds if it has any.
+  final List<(String, int, int, String?)> words;
+  final void Function(int start, int end) onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = <String, int>{};
+    for (final (text, _, _, _) in words) {
+      counts.update(text, (count) => count + 1, ifAbsent: () => 1);
+    }
+    final shown = <String>{};
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final (text, start, end, symbols) in words)
+          if (shown.add(text))
+            ActionChip(
+              visualDensity: VisualDensity.compact,
+              tooltip: symbols,
+              label: Text(counts[text] == 1 ? text : '$text  ${counts[text]}'),
+              onPressed: () => onPick(start, end),
+            ),
       ],
     );
   }

@@ -1,9 +1,10 @@
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'dictionary.dart';
+import 'word_guesser.dart';
 
 enum UnreadReason {
-  /// The dictionary doesn't have it.
+  /// The dictionary doesn't have it, and it can't be guessed.
   unknownWord,
 
   /// Numbers aren't turned into words yet.
@@ -26,11 +27,35 @@ class UnreadWord {
   String toString() => 'UnreadWord($text, $start, ${reason.name})';
 }
 
+/// A word the dictionary lacks, read the way its spelling suggests.
+class GuessedWord {
+  const GuessedWord(this.text, this.start, this.symbols);
+
+  final String text;
+
+  /// Where it is in the text that was looked up.
+  final int start;
+
+  /// How it is read, in Kokoro's symbols.
+  final String symbols;
+
+  int get end => start + text.length;
+
+  @override
+  String toString() => 'GuessedWord($text, $start, $symbols)';
+}
+
 /// How a text sounds, in Kokoro's symbols.
 class Pronunciation {
-  const Pronunciation(this.symbols, this.unread, this.wordCount);
+  const Pronunciation(
+    this.symbols, {
+    required this.guessed,
+    required this.unread,
+    required this.wordCount,
+  });
 
   final String symbols;
+  final List<GuessedWord> guessed;
   final List<UnreadWord> unread;
 
   /// How many words and numbers the text has, the unread ones included.
@@ -45,7 +70,7 @@ const _diphthongs = 'AIOQWYʤʧ';
 const _flapsAfter = 'AIOWYiuæɑəɛɪɹʊʌ';
 const _pauses = ';:,.!?—…';
 
-const _titles = {'Mr', 'Mrs', 'Ms', 'Dr', 'Esq'};
+const _titles = {'Mr', 'Mrs', 'Ms', 'Dr', 'St', 'Esq'};
 
 const _symbolWords = {'%': 'percent', '&': 'and', '+': 'plus', '@': 'at'};
 
@@ -65,20 +90,35 @@ final _token = RegExp(
 );
 final _asciiWord = RegExp(r"^[A-Za-z'-]+$");
 final _marks = RegExp(r'\p{M}+', unicode: true);
+final _joined = RegExp('[æœøłđðþßÆŒØŁĐÐÞ]');
+const _plain = {
+  'æ': 'ae', 'œ': 'oe', 'ø': 'o', 'ł': 'l', 'đ': 'd', 'ð': 'th', 'þ': 'th', //
+  'ß': 'ss', 'Æ': 'Ae', 'Œ': 'Oe', 'Ø': 'O', 'Ł': 'L', 'Đ': 'D', 'Ð': 'Th',
+  'Þ': 'Th',
+};
 final _doubled = RegExp(r'([bcdgklmnprstvxz])\1ing$|cking$');
 
 /// Turns English into sound symbols by looking each word up, following the
 /// rules of Misaki, which Kokoro was trained with. This is the basic lookup:
-/// it doesn't read numbers, doesn't look at a word's part of speech, and
-/// leaves out the words it can't find, which it reports.
+/// it doesn't read numbers and doesn't look at a word's part of speech. Words
+/// it can't find are guessed, or left out without a [guesser]; it reports
+/// both.
 class EnglishPronouncer {
-  const EnglishPronouncer(this.dictionary);
+  const EnglishPronouncer(this.dictionary, {this.guesser});
+
+  /// Reads the dictionary and the guesser that come with the package.
+  static Future<EnglishPronouncer> load() async => EnglishPronouncer(
+    await EnglishDictionary.load(),
+    guesser: await WordGuesser.load(),
+  );
 
   final EnglishDictionary dictionary;
+  final WordGuesser? guesser;
 
   Pronunciation pronounce(String text) {
     final pieces = _pieces(text);
     final unread = <UnreadWord>[];
+    final guessed = <GuessedWord>[];
     var words = 0;
     // From the end backwards: how "the" and "to" sound depends on the word
     // after them.
@@ -109,28 +149,87 @@ class EnglishPronouncer {
       var end = piece.start + whole.length;
       for (final word in piece.words.reversed) {
         final start = end - word.length;
-        final sound = _word(word, next);
-        sounds.insert(0, sound);
+        var sound = _word(word, next);
         if (sound == null) {
           final name = _withoutEnding(word);
-          unread.add(UnreadWord(name, start, UnreadReason.unknownWord));
-        } else {
-          next = next.before(sound, word);
+          final guess = _guess(name);
+          if (guess == null) {
+            unread.add(UnreadWord(name, start, UnreadReason.unknownWord));
+          } else {
+            guessed.add(GuessedWord(name, start, _forKokoro(guess)));
+            sound = _withEnding(guess, word.substring(name.length));
+          }
         }
+        sounds.insert(0, sound);
+        if (sound != null) next = next.before(sound, word);
         end = start - 1;
       }
       piece.symbols = _join(piece.words, sounds);
     }
-    final symbols = pieces
-        .map((piece) => piece.symbols ?? '')
-        .join()
-        .replaceAll('ɾ', 'T')
-        .replaceAll('ʔ', 't')
+    final symbols = _forKokoro(pieces.map((p) => p.symbols ?? '').join())
         .replaceAll(RegExp(r'\s+'), ' ')
         // Left by a word that was skipped just before a comma.
         .replaceAllMapped(RegExp(r' ([;:,.!?…”)])'), (match) => match[1]!)
         .trim();
-    return Pronunciation(symbols, unread.reversed.toList(), words);
+    return Pronunciation(
+      symbols,
+      guessed: guessed.reversed.toList(),
+      unread: unread.reversed.toList(),
+      wordCount: words,
+    );
+  }
+
+  /// Two of Misaki's sounds are written differently for Kokoro.
+  static String _forKokoro(String symbols) =>
+      symbols.replaceAll('ɾ', 'T').replaceAll('ʔ', 't');
+
+  String? _guess(String word) {
+    final guesser = this.guesser;
+    if (guesser == null) return null;
+    final bare = _bare(word);
+    final lower = bare.toLowerCase();
+    // A shouted name sounds like the name.
+    return _compound(lower) ??
+        guesser.guess(
+          bare.length > 1 && bare == bare.toUpperCase()
+              ? EnglishDictionary.capitalise(lower)
+              : bare,
+        );
+  }
+
+  /// The sound of a word made of two that the dictionary has, such as
+  /// "guildmaster" or "manastone".
+  String? _compound(String word) {
+    const shortest = 4;
+    for (var cut = word.length - shortest; cut >= shortest; cut--) {
+      final first = dictionary.plain(word.substring(0, cut));
+      final second = dictionary.plain(word.substring(cut));
+      if (first != null && second != null) {
+        return first + _stressed(second, -0.5);
+      }
+    }
+    return null;
+  }
+
+  /// [word] in plain letters: Tōkyō and café become Tokyo and cafe.
+  static String _bare(String word) => unorm
+      .nfkd(word)
+      .replaceAll(_marks, '')
+      .replaceAllMapped(_joined, (match) => _plain[match[0]]!);
+
+  /// [sound] with what follows the apostrophe, as in "Aldric's".
+  static String _withEnding(String sound, String ending) =>
+      switch (ending.toLowerCase()) {
+        '' => sound,
+        "'s" => _plural(sound),
+        final other => '$sound${_endings[other]}',
+      };
+
+  static String _plural(String sound) {
+    final last = sound[sound.length - 1];
+    if ('ptkfθ'.contains(last)) return '${sound}s';
+    if ('szʃʒʧʤ'.contains(last)) return '$soundᵻz';
+    return '${sound}z';
   }
 
   /// Words, with the parts of "half-elf" as one piece, and the marks between
@@ -245,7 +344,7 @@ class EnglishPronouncer {
       if (head != null) return '$head$tail';
     }
     // Tōkyō and café are found as Tokyo and cafe.
-    final bare = unorm.nfkd(word).replaceAll(_marks, '');
+    final bare = _bare(word);
     return bare == word || bare.isEmpty ? null : _word(bare, next);
   }
 
@@ -264,6 +363,7 @@ class EnglishPronouncer {
       'in' || 'In' => next.vowel == null ? 'ˈɪn' : 'ɪn',
       'the' || 'The' || 'THE' => next.vowel == true ? 'ði' : 'ðə',
       'used' || 'Used' when next.isTo => 'jˈust',
+      'St' || 'St.' => _lookup('saint', null, next),
       'vs' || 'vs.' => _lookup('versus', null, next),
       _ => null,
     };
@@ -357,10 +457,7 @@ class EnglishPronouncer {
     }
     final sound = _lookup(stem, stress, next);
     if (sound == null || sound.isEmpty) return null;
-    final last = sound[sound.length - 1];
-    if ('ptkfθ'.contains(last)) return '${sound}s';
-    if ('szʃʒʧʤ'.contains(last)) return '$soundᵻz';
-    return '${sound}z';
+    return _plural(sound);
   }
 
   String? _withEd(String word, double? stress, _Next next) {

@@ -1,8 +1,8 @@
 import 'package:local_speech/local_speech.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The text both sides read, with the words the dictionary lacks marked and
-/// the sentence being read highlighted.
+/// The text both sides read, with the words Kokoro guesses or skips marked
+/// and the sentence being read highlighted.
 class StoryController extends TextEditingController {
   StoryController(this.pronouncer, {super.text}) {
     _lookUp();
@@ -28,8 +28,8 @@ class StoryController extends TextEditingController {
     pronunciation = pronouncer.pronounce(text);
   }
 
-  void select(UnreadWord word) =>
-      selection = TextSelection(baseOffset: word.start, extentOffset: word.end);
+  void select(int start, int end) =>
+      selection = TextSelection(baseOffset: start, extentOffset: end);
 
   @override
   TextSpan buildTextSpan({
@@ -40,24 +40,29 @@ class StoryController extends TextEditingController {
     _lookUp();
     final colors = Theme.of(context).colorScheme;
     final (from, to) = _spoken ?? (0, 0);
+    // Where each marked word is, and whether it is guessed or skipped.
+    final marks = [
+      for (final word in pronunciation.guessed) (word.start, word.end, true),
+      for (final word in pronunciation.unread) (word.start, word.end, false),
+    ]..sort((a, b) => a.$1 - b.$1);
     // Every place where the look of the text changes.
     final edges = <int>{
       0,
       text.length,
       for (final edge in [from, to])
         if (edge <= text.length) edge,
-      for (final word in pronunciation.unread) ...[word.start, word.end],
+      for (final (start, end, _) in marks) ...[start, end],
     }.toList()..sort();
     final spans = <TextSpan>[];
     var next = 0;
     for (var i = 0; i + 1 < edges.length; i++) {
       final start = edges[i];
       final end = edges[i + 1];
-      final unread = pronunciation.unread;
-      while (next < unread.length && unread[next].end <= start) {
+      while (next < marks.length && marks[next].$2 <= start) {
         next++;
       }
-      final isUnread = next < unread.length && unread[next].start <= start;
+      final isMarked = next < marks.length && marks[next].$1 <= start;
+      final isUnread = isMarked && !marks[next].$3;
       final isSpoken = start >= from && end <= to;
       spans.add(
         TextSpan(
@@ -67,9 +72,12 @@ class StoryController extends TextEditingController {
             color: isUnread
                 ? colors.error
                 : (isSpoken ? colors.onPrimaryContainer : null),
-            decoration: isUnread ? TextDecoration.underline : null,
-            decorationColor: colors.error,
-            decorationStyle: TextDecorationStyle.wavy,
+            decoration: isMarked ? TextDecoration.underline : null,
+            decorationColor: isUnread ? colors.error : colors.primary,
+            decorationStyle: isUnread
+                ? TextDecorationStyle.wavy
+                : TextDecorationStyle.dotted,
+            decorationThickness: 2,
           ),
         ),
       );

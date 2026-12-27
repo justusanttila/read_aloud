@@ -13,6 +13,9 @@ README.md says how it works and where things are.
   in a cloud session). It downloads 850 MB the first time. Run it after
   changing an engine, the runtime or the model list.
 - Builds run only when started by hand; never add push triggers.
+- After adding or removing an asset, raise the version in
+  `example/pubspec.yaml` in the same commit. Flutter otherwise reuses the old
+  list of assets in an existing build, and the example can't open.
 
 ## Rules
 

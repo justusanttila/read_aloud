@@ -26,7 +26,7 @@ void main() {
         final engine = await SpeechEngine.open(
           model,
           store,
-          pronouncer: EnglishPronouncer(await EnglishDictionary.load()),
+          pronouncer: await EnglishPronouncer.load(),
         );
         addTearDown(engine.close);
         final sentences = await SpeechReader(

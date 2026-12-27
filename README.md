@@ -28,7 +28,7 @@ await store.download(SpeechModel.kokoro).drain<void>();
 final engine = await SpeechEngine.open(
   SpeechModel.kokoro,
   store,
-  pronouncer: EnglishPronouncer(await EnglishDictionary.load()),
+  pronouncer: await EnglishPronouncer.load(),
 );
 final sentences = SpeechReader(engine).read(text, voice: 'af_heart');
 await for (final sentence in sentences) {
@@ -42,7 +42,7 @@ Playing the audio is the app's part; `wavBytes` makes a WAV file of it.
 
 `example/` is a desktop app that reads the same text with two voices side by
 side, shows how fast each one made its audio, and marks the words the
-dictionary lacks, which Kokoro skips for now.
+dictionary lacks, which Kokoro guesses.
 
 ```
 cd example
@@ -57,18 +57,23 @@ comparison app* workflow makes a copy that needs no Flutter.
 - `lib/src/speech_engine.dart`: the one interface to every model;
   `kokoro/` and `supertonic/` are behind it.
 - `lib/src/reader.dart`: a text of any length, sentence by sentence.
-- `lib/src/english/`: cutting into sentences, the dictionary, and the lookup
-  that turns words into Kokoro's sound symbols.
+- `lib/src/english/`: cutting into sentences, the dictionary, the lookup that
+  turns words into Kokoro's sound symbols, and the guesser for words the
+  dictionary lacks: rules for Japanese names, two known words put together,
+  and a small network for the rest.
 - `lib/src/files/`: the models with their checksums, and their download.
 - `lib/src/runtime/`: the only code that names the ONNX plugin.
 
 ## Not there yet
 
-Numbers, abbreviations other than titles, words like "read" whose sound
-depends on the sentence, and a guess for words the dictionary lacks. No
-espeak-ng: it is GPL, and nothing that contains it may be added.
+Numbers, abbreviations other than titles, and words like "read" whose
+sound depends on the sentence. No espeak-ng: it is GPL, and nothing that
+contains it may be added.
 
 The dictionary is [Misaki](https://github.com/hexgrad/misaki)'s, Apache 2.0
 (`assets/english/LICENSE-misaki.txt`); the lookup follows its rules.
+The guesser's network is the one Misaki falls back on,
+[graphemes_to_phonemes_en_us](https://huggingface.co/PeterReid/graphemes_to_phonemes_en_us)
+by Peter Reid, Apache 2.0, packed by `tool/pack_guesser.py`.
 Supertonic's text rules follow
 [its own example code](https://github.com/supertone-inc/supertonic), MIT.

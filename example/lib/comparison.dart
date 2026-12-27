@@ -29,13 +29,16 @@ class Side {
   Duration madeIn = Duration.zero;
   Duration? firstSound;
 
+  /// How long the voice stood still in the middle, waiting for more audio.
+  Duration waited = Duration.zero;
+
   /// How much faster than playback the audio was made.
   double? get timesRealTime => madeIn == Duration.zero
       ? null
       : spoken.inMicroseconds / madeIn.inMicroseconds;
 
   void _forget() {
-    spoken = madeIn = Duration.zero;
+    spoken = madeIn = waited = Duration.zero;
     firstSound = null;
   }
 }
@@ -195,19 +198,24 @@ class Comparison extends ChangeNotifier {
     loading = null;
     reading = side;
     notifyListeners();
+    final watch = Stopwatch()..start();
     await _player.play(
       SpeechReader(
         engine,
       ).read(text, voice: side.voice, speed: side.speed, steps: side.steps),
       onMade: (sentence) {
         side
-          ..firstSound ??= sentence.madeIn
           ..spoken += sentence.audio.duration
           ..madeIn += sentence.madeIn;
         notifyListeners();
       },
       onStart: (sentence) {
+        side.firstSound ??= watch.elapsed;
         spoken = sentence;
+        notifyListeners();
+      },
+      onWaited: (time) {
+        side.waited += time;
         notifyListeners();
       },
     );

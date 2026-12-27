@@ -78,6 +78,42 @@ bool _endsSentence(String paragraph, Match end) {
   return !_abbreviations.contains(lower);
 }
 
+/// A sentence shorter than this is read together with its neighbour.
+const _short = 40;
+
+/// The longest text that sentences are joined into, so the place in the text
+/// stays close to the voice and the next audio is never long in the making.
+const _joined = 160;
+
+/// Joins short sentences of a paragraph with the ones beside them. Alone they
+/// come out clipped and with a full stop's rest around each; together the
+/// voice runs through "Angry? No." as a person would.
+List<TextSentence> joinShort(
+  String text,
+  List<TextSentence> sentences,
+  bool Function(String piece) fits,
+) {
+  final joined = <TextSentence>[];
+  for (final sentence in sentences) {
+    final last = joined.lastOrNull;
+    if (last != null &&
+        !last.endsParagraph &&
+        (last.end - last.start < _short ||
+            sentence.end - sentence.start < _short) &&
+        sentence.end - last.start <= _joined &&
+        fits(text.substring(last.start, sentence.end))) {
+      joined.last = TextSentence(
+        last.start,
+        sentence.end,
+        endsParagraph: sentence.endsParagraph,
+      );
+    } else {
+      joined.add(sentence);
+    }
+  }
+  return joined;
+}
+
 final _clause = RegExp('(?:[,;:，、]|[—–]|--)[”"’\']*\\s*|\\s+');
 
 /// Cuts the sentence at [sentence] into pieces that each satisfy [fits]: at

@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'english/sentences.dart';
 import 'speech_engine.dart';
 
-/// One sentence, made into audio.
+/// One sentence, or a few short ones read together, made into audio.
 class SpokenSentence {
   const SpokenSentence({
     required this.start,
@@ -13,7 +13,7 @@ class SpokenSentence {
     required this.madeIn,
   });
 
-  /// Where the sentence is in the text that is read.
+  /// Where it is in the text that is read.
   final int start;
   final int end;
 
@@ -28,11 +28,12 @@ class SpokenSentence {
 }
 
 const _afterPiece = Duration(milliseconds: 120);
-const _afterSentence = Duration(milliseconds: 350);
-const _afterParagraph = Duration(milliseconds: 700);
+const _afterSentence = Duration(milliseconds: 200);
+const _afterParagraph = Duration(milliseconds: 450);
 
-/// Reads a text of any length with [engine], a sentence at a time. A
-/// sentence too long for the model is made in pieces, cut at commas.
+/// Reads a text of any length with [engine], a sentence at a time. Short
+/// sentences are read together with their neighbours, and one too long for
+/// the model is made in pieces, cut at commas.
 class SpeechReader {
   const SpeechReader(this.engine);
 
@@ -47,7 +48,7 @@ class SpeechReader {
     double speed = 1,
     int? steps,
   }) async* {
-    for (final sentence in splitSentences(text)) {
+    for (final sentence in joinShort(text, splitSentences(text), engine.fits)) {
       final pieces = cutToFit(text, sentence, engine.fits);
       for (final piece in pieces) {
         final watch = Stopwatch()..start();

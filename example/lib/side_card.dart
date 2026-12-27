@@ -165,7 +165,10 @@ class _Result extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'real time, first sound after ${_seconds(side.firstSound!)}',
+                side.firstSound == null
+                    ? 'real time'
+                    : 'real time, first sound after '
+                          '${_seconds(side.firstSound!)}',
                 style: small,
               ),
               Text(
@@ -173,6 +176,11 @@ class _Result extends StatelessWidget {
                 '${_seconds(side.madeIn)}',
                 style: small,
               ),
+              if (side.waited > Duration.zero)
+                Text(
+                  'Waited ${_seconds(side.waited)} for more audio',
+                  style: small?.copyWith(color: theme.colorScheme.error),
+                ),
             ],
           ),
         ),

@@ -36,6 +36,9 @@ await for (final sentence in sentences) {
 }
 ```
 
+Short sentences of a paragraph are read together, so one piece of audio can
+cover a few of them.
+
 Supertonic refines its sound in steps, 5 unless `read` is given another number
 of `steps`: more take longer and sound cleaner. Kokoro has none.
 

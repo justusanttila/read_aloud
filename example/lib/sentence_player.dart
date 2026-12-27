@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:collection';
+import 'dart:typed_data';
 
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:local_speech/local_speech.dart';
@@ -7,98 +7,135 @@ import 'package:local_speech/local_speech.dart';
 /// How much audio is made ahead of the voice before it waits.
 const _enoughAhead = Duration(seconds: 60);
 
-/// Plays sentences one after the other while the next ones are being made.
+/// The voice starts once this many sentences are ready, or this much audio.
+/// A short first sentence alone would leave it waiting for the second.
+const _sentencesToStart = 2;
+const _audioToStart = Duration(seconds: 5);
+
+const _wavHeader = 44;
+
+/// Plays sentences as one unbroken sound while the next ones are being made.
+/// The next sentence is already in the sound when the last one ends, so
+/// nothing but the pause itself is heard between them.
 class SentencePlayer {
   StreamSubscription<SpokenSentence>? _making;
-  Completer<void>? _news;
-  SoundHandle? _playing;
+  Completer<void>? _ended;
   bool _stopped = false;
 
   /// Plays [sentences] to the end, or until [stop]. [onMade] is called for
-  /// each sentence once its audio is ready, and [onStart] when the voice
-  /// gets to it.
+  /// each sentence once its audio is ready, [onStart] when the voice gets to
+  /// it, and [onWaited] when the voice had to stop until more was made.
   Future<void> play(
     Stream<SpokenSentence> sentences, {
     required void Function(SpokenSentence) onMade,
     required void Function(SpokenSentence) onStart,
+    required void Function(Duration) onWaited,
   }) async {
     _stopped = false;
     final soloud = SoLoud.instance;
     if (!soloud.isInitialized) await soloud.init();
+    if (_stopped) return;
 
-    final ready = Queue<SpokenSentence>();
-    var ahead = Duration.zero;
-    var finished = false;
-    Object? failure;
-    void wake() {
-      if (!(_news?.isCompleted ?? true)) _news!.complete();
+    final ended = _ended = Completer<void>();
+    // Each sentence with where it starts in the sound.
+    final coming = <(Duration, SpokenSentence)>[];
+    final wait = Stopwatch();
+    var made = Duration.zero;
+    var count = 0;
+    AudioSource? sound;
+    SoundHandle? voice;
+
+    void follow() {
+      if (voice == null) return;
+      final place = soloud.getStreamTimeConsumed(sound!);
+      SpokenSentence? reached;
+      while (coming.isNotEmpty && coming.first.$1 <= place) {
+        reached = coming.removeAt(0).$2;
+      }
+      if (reached != null) onStart(reached);
+      final making = _making;
+      if (making != null && making.isPaused && made - place < _enoughAhead) {
+        making.resume();
+      }
+    }
+
+    void start() {
+      if (voice != null || sound == null) return;
+      sound!.allInstancesFinished.listen((_) {
+        if (!ended.isCompleted) ended.complete();
+      });
+      voice = soloud.play(sound!);
+      follow();
     }
 
     final making = _making = sentences.listen(
       (sentence) {
+        if (_stopped) return;
         onMade(sentence);
-        ready.add(sentence);
-        ahead += sentence.audio.duration;
-        if (ahead > _enoughAhead) _making?.pause();
-        wake();
+        final rate = sentence.audio.sampleRate;
+        sound ??= soloud.setBufferStream(
+          bufferingType: BufferingType.released,
+          bufferingTimeNeeds: 1,
+          sampleRate: rate,
+          onBuffering: (waiting, _, _) {
+            if (waiting) {
+              wait.start();
+            } else if (wait.isRunning) {
+              wait.stop();
+              onWaited(wait.elapsed);
+              wait.reset();
+            }
+          },
+        );
+        final wav = wavBytes(sentence.audio, pauseAfter: sentence.pauseAfter);
+        final samples = Uint8List.sublistView(wav, _wavHeader);
+        soloud.addAudioDataStream(sound!, samples);
+        coming.add((made, sentence));
+        made += Duration(
+          microseconds:
+              samples.length ~/ 2 * Duration.microsecondsPerSecond ~/ rate,
+        );
+        if (++count >= _sentencesToStart || made >= _audioToStart) start();
+        if (made - soloud.getStreamTimeConsumed(sound!) > _enoughAhead) {
+          _making?.pause();
+        }
       },
       onError: (Object error) {
-        failure = error;
-        wake();
+        if (!ended.isCompleted) {
+          ended.completeError(StateError('The voice stopped: $error'));
+        }
       },
       onDone: () {
-        finished = true;
-        wake();
+        if (_stopped) return;
+        if (sound == null) {
+          if (!ended.isCompleted) ended.complete();
+          return;
+        }
+        soloud.setDataIsEnded(sound!);
+        start();
       },
       cancelOnError: true,
     );
-    try {
-      while (!_stopped) {
-        if (ready.isEmpty) {
-          if (failure != null) {
-            throw StateError('The voice stopped: $failure');
-          }
-          if (finished) return;
-          await (_news = Completer<void>()).future;
-          continue;
-        }
-        final sentence = ready.removeFirst();
-        ahead -= sentence.audio.duration;
-        if (making.isPaused && ahead < _enoughAhead) making.resume();
-        await _playOne(sentence, onStart);
-      }
-    } finally {
-      await making.cancel();
-      _making = null;
-    }
-  }
-
-  Future<void> _playOne(
-    SpokenSentence sentence,
-    void Function(SpokenSentence) onStart,
-  ) async {
-    final soloud = SoLoud.instance;
-    final source = await soloud.loadMem(
-      'sentence.wav',
-      wavBytes(sentence.audio, pauseAfter: sentence.pauseAfter),
+    final following = Timer.periodic(
+      const Duration(milliseconds: 50),
+      (_) => follow(),
     );
     try {
-      if (_stopped) return;
-      final ended = source.allInstancesFinished.first;
-      _playing = soloud.play(source);
-      onStart(sentence);
-      await ended;
+      await ended.future;
     } finally {
-      _playing = null;
-      await soloud.disposeSource(source);
+      following.cancel();
+      _stopped = true;
+      if (sound != null) await soloud.disposeSource(sound!);
+      await making.cancel();
+      _making = null;
+      _ended = null;
     }
   }
 
   /// Stops at once. [play] returns when the sentence being made is done.
   Future<void> stop() async {
     _stopped = true;
-    if (!(_news?.isCompleted ?? true)) _news!.complete();
-    final playing = _playing;
-    if (playing != null) await SoLoud.instance.stop(playing);
+    final ended = _ended;
+    if (ended != null && !ended.isCompleted) ended.complete();
   }
 }

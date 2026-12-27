@@ -65,4 +65,26 @@ void main() {
       expect(pieces.every((piece) => piece.length <= 10), isTrue);
     });
   });
+
+  test('short sentences are joined with their neighbours', () {
+    List<String> joined(String text, {int fits = 500}) => [
+      for (final sentence in joinShort(
+        text,
+        splitSentences(text),
+        (piece) => piece.length <= fits,
+      ))
+        sentence.of(text),
+    ];
+    const long = 'The guards were already lowering the heavy chains.';
+    expect(joined('"Angry? No." She turned a page.'), [
+      '"Angry? No." She turned a page.',
+    ]);
+    expect(joined('$long $long'), [long, long]);
+    expect(joined('$long Yes. $long'), ['$long Yes.', long]);
+    expect(joined('Yes.\nNo.'), ['Yes.', 'No.'], reason: 'paragraphs');
+    expect(joined('One two. Three.', fits: 10), ['One two.', 'Three.']);
+    for (final piece in joined('Yes. ' * 100)) {
+      expect(piece.length, lessThanOrEqualTo(160));
+    }
+  });
 }

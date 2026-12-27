@@ -8,12 +8,7 @@ library;
 export 'src/english/accent.dart';
 export 'src/english/dictionary.dart' show EnglishDictionary;
 export 'src/english/pronouncer.dart'
-    show
-        EnglishPronouncer,
-        GuessedWord,
-        Pronunciation,
-        UnreadReason,
-        UnreadWord;
+    show EnglishPronouncer, GuessedWord, Pronunciation, UnreadWord;
 export 'src/english/sentences.dart' show TextSentence, splitSentences;
 export 'src/english/word_guesser.dart' show WordGuesser;
 export 'src/files/model_store.dart'

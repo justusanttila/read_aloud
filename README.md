@@ -88,7 +88,7 @@ comparison app* workflow makes a copy that needs no Flutter.
 
 ## Not there yet
 
-Numbers, abbreviations other than titles, and words like "read" whose
+Abbreviations other than titles, and words like "read" whose
 sound depends on the sentence. No espeak-ng: it is GPL, and nothing that
 contains it may be added.
 

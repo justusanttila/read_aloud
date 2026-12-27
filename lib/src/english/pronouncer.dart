@@ -2,30 +2,23 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'accent.dart';
 import 'dictionary.dart';
+import 'numbers.dart';
 import 'word_guesser.dart';
 
-enum UnreadReason {
-  /// The dictionary doesn't have it, and it can't be guessed.
-  unknownWord,
-
-  /// Numbers aren't turned into words yet.
-  number,
-}
-
-/// Part of a text the voice skips because its sound isn't known.
+/// A word the voice skips: the dictionary doesn't have it, and it can't be
+/// guessed.
 class UnreadWord {
-  const UnreadWord(this.text, this.start, this.reason);
+  const UnreadWord(this.text, this.start);
 
   final String text;
 
   /// Where it is in the text that was looked up.
   final int start;
-  final UnreadReason reason;
 
   int get end => start + text.length;
 
   @override
-  String toString() => 'UnreadWord($text, $start, ${reason.name})';
+  String toString() => 'UnreadWord($text, $start)';
 }
 
 /// A word the dictionary lacks, read the way its spelling suggests.
@@ -59,7 +52,8 @@ class Pronunciation {
   final List<GuessedWord> guessed;
   final List<UnreadWord> unread;
 
-  /// How many words and numbers the text has, the unread ones included.
+  /// How many words the text has, those of numbers and the unread ones
+  /// included.
   final int wordCount;
 }
 
@@ -72,6 +66,13 @@ const _flapsAfter = 'AIOWYiuæɑəɛɪɹʊʌ';
 const _pauses = ';:,.!?—…';
 
 const _titles = {'Mr', 'Mrs', 'Ms', 'Dr', 'St', 'Esq'};
+
+/// One and many of each currency.
+const _currencies = {
+  r'$': ('dollar', 'dollars'), '£': ('pound', 'pounds'), //
+  '€': ('euro', 'euros'), '¥': ('yen', 'yen'),
+};
+const _largeWords = {'hundred', 'thousand', 'million', 'billion', 'trillion'};
 
 const _symbolWords = {'%': 'percent', '&': 'and', '+': 'plus', '@': 'at'};
 
@@ -108,8 +109,7 @@ final _doubled = RegExp(r'([bcdgklmnprstvxz])\1ing$|cking$');
 
 /// Turns English into sound symbols by looking each word up, following the
 /// rules of Misaki, which Kokoro was trained with. This is the basic lookup:
-/// it doesn't read numbers and doesn't look at a word's part of speech. Words
-/// it can't find are guessed, or left out without a [guesser]; it reports
+/// it doesn't look at a word's part of speech. Words it can't find are guessed, or left out without a [guesser]; it reports
 /// both.
 class EnglishPronouncer {
   const EnglishPronouncer(
@@ -153,17 +153,10 @@ class EnglishPronouncer {
     var next = const _Next();
     for (final piece in pieces.reversed) {
       final sounds = <String?>[];
-      if (piece.isNumber) {
-        words++;
-        unread.add(
-          UnreadWord(piece.words.single, piece.start, UnreadReason.number),
-        );
-      }
       if (piece.symbols != null) {
         next = next.before(piece.symbols!, '');
         continue;
       }
-      if (piece.isNumber) continue;
       words++;
       final whole = piece.words.join('-');
       if (piece.words.length > 1) {
@@ -182,7 +175,7 @@ class EnglishPronouncer {
           final name = _withoutEnding(word);
           final guess = _guess(name);
           if (guess == null) {
-            unread.add(UnreadWord(name, start, UnreadReason.unknownWord));
+            unread.add(UnreadWord(name, start));
           } else {
             guessed.add(GuessedWord(name, start, _forKokoro(guess)));
             sound = _withEnding(guess, word.substring(name.length));
@@ -293,7 +286,7 @@ class EnglishPronouncer {
         }
         quoteOpens = false;
       } else if (token.namedGroup('number') != null) {
-        pieces.add(_Piece.number(value, token.start));
+        i = _number(tokens, i, pieces);
         quoteOpens = false;
       } else if (token.namedGroup('space') != null) {
         pieces.add(_Piece.symbols(' '));
@@ -312,6 +305,25 @@ class EnglishPronouncer {
             _titles.contains(pieces.last.words.single)) {
           pieces.last.words[0] += '.';
           continue;
+        }
+        // "3-4" and "10-year-old", and "-5".
+        if (_isHyphen(value) || value == '–') {
+          final before = i > 0 && tokens[i - 1].namedGroup('number') != null;
+          final after =
+              i + 1 < tokens.length &&
+              tokens[i + 1].namedGroup('number') != null;
+          final alone = i == 0 || tokens[i - 1].namedGroup('space') != null;
+          if (before && after || alone && after) {
+            pieces
+              ..add(_Piece.symbols(' '))
+              ..add(_Piece.word(before ? 'to' : 'minus', token.start))
+              ..add(_Piece.symbols(' '));
+            continue;
+          }
+          if ((before || after) && _isHyphen(value) && !spaced) {
+            pieces.add(_Piece.symbols(' '));
+            continue;
+          }
         }
         final word = _symbolWords[value];
         if (word != null) {
@@ -344,6 +356,57 @@ class EnglishPronouncer {
       }
     }
     return pieces;
+  }
+
+  /// Adds the words of the number at [at] and of what belongs to it, such as
+  /// the "$" before or the minutes after. Returns the last token it took.
+  int _number(List<RegExpMatch> tokens, int at, List<_Piece> pieces) {
+    final token = tokens[at];
+    void add(String word) {
+      // "twenty-one" is one piece, as if it had been written so.
+      final parts = word.split('-');
+      final last = pieces.lastOrNull?.symbols;
+      if (pieces.isNotEmpty && last != ' ' && !'“('.contains(last ?? 'x')) {
+        pieces.add(_Piece.symbols(' '));
+      }
+      pieces.add(_Piece.word(parts.first, token.start));
+      pieces.last.words.addAll(parts.skip(1));
+    }
+
+    String? tokenAt(int index) =>
+        index < tokens.length ? tokens[index][0] : null;
+
+    // "1,250" is one number, "1,2" are two.
+    final value = token[0]!;
+    final whole = numberWords(value, and: _british);
+    for (final (index, part)
+        in (whole == null ? value.split(',') : [value]).indexed) {
+      if (index > 0) pieces.add(_Piece.symbols(','));
+      numberWords(part, and: _british)?.forEach(add);
+    }
+
+    final minutes = tokenAt(at + 2);
+    if (tokenAt(at + 1) == ':' &&
+        minutes != null &&
+        RegExp(r'^[0-5]\d(?:[ap]m)?$').hasMatch(minutes) &&
+        RegExp(r'^\d\d?$').hasMatch(value)) {
+      final count = int.parse(minutes.substring(0, 2));
+      if (count > 0) {
+        if (count < 10) add('oh');
+        numberWords('$count')!.forEach(add);
+      }
+      if (minutes.length > 2) add(minutes.substring(2).toUpperCase());
+      return at + 2;
+    }
+
+    final currency = at == 0 ? null : _currencies[tokenAt(at - 1)];
+    if (currency == null) return at;
+    // "$5 million" is five million dollars.
+    final large = tokenAt(at + 2);
+    final hasLarge = tokenAt(at + 1) == ' ' && _largeWords.contains(large);
+    if (hasLarge) add(large!);
+    add(value == '1' && !hasLarge ? currency.$1 : currency.$2);
+    return hasLarge ? at + 2 : at;
   }
 
   static bool _isApostrophe(String value) =>
@@ -605,13 +668,11 @@ class EnglishPronouncer {
 }
 
 class _Piece {
-  _Piece.word(String word, this.start) : words = [word], isNumber = false;
-  _Piece.number(String number, this.start) : words = [number], isNumber = true;
-  _Piece.symbols(this.symbols) : words = const [], start = -1, isNumber = false;
+  _Piece.word(String word, this.start) : words = [word];
+  _Piece.symbols(this.symbols) : words = const [], start = -1;
 
   final List<String> words;
   final int start;
-  final bool isNumber;
   String? symbols;
 }
 

@@ -52,13 +52,29 @@ void main() {
     expect(say('Oh, Aldric, wait.'), 'ˈO,, wˈAt.');
   });
 
-  test('numbers are reported apart from words', () {
-    final result = pronouncer.pronounce('In 1890 she had 30,000 men.');
-    expect(result.unread.map((word) => (word.text, word.reason)), [
-      ('1890', UnreadReason.number),
-      ('30,000', UnreadReason.number),
-    ]);
-    expect(result.wordCount, 6);
+  test('numbers are read as words', () {
+    for (final (written, read) in [
+      (
+        'In 1984 she had 30,000 men.',
+        'In nineteen eighty-four she had thirty thousand men.',
+      ),
+      ('a 10-year-old', 'a ten year-old'),
+      (
+        'It cost \$5 million, not \$1.',
+        'It cost five million dollars, not one dollar.',
+      ),
+      (
+        'at 7:05, 50% or 3-4',
+        'at seven oh five, fifty percent or three to four',
+      ),
+      ('-5', 'minus five'),
+      ('"3"', '"three"'),
+      ('1,2,3', 'one, two, three'),
+    ]) {
+      final result = pronouncer.pronounce(written);
+      expect(result.symbols, say(read), reason: written);
+      expect(result.unread, isEmpty, reason: written);
+    }
   });
 
   test('accents, dropped letters and titles are understood', () {

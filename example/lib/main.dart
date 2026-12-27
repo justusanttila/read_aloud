@@ -301,11 +301,7 @@ class _Unsure extends StatelessWidget {
           ),
         ],
         if (unread.isNotEmpty) ...[
-          Text(
-            unread.any((word) => word.reason == UnreadReason.number)
-                ? 'Kokoro skips these. Numbers aren’t read yet:'
-                : 'Kokoro skips these:',
-          ),
+          const Text('Kokoro skips these:'),
           _Words(
             words: [
               for (final word in unread)

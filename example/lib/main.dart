@@ -1,0 +1,308 @@
+import 'dart:io';
+
+import 'package:local_speech/local_speech.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import 'comparison.dart';
+import 'passages.dart';
+import 'side_card.dart';
+import 'story_field.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final support = await getApplicationSupportDirectory();
+  final pronouncer = EnglishPronouncer(await EnglishDictionary.load());
+  final store = ModelStore(Directory(p.join(support.path, 'voices')));
+  runApp(ComparisonApp(comparison: Comparison(store, pronouncer)));
+}
+
+class ComparisonApp extends StatelessWidget {
+  const ComparisonApp({super.key, required this.comparison});
+
+  final Comparison comparison;
+
+  @override
+  Widget build(BuildContext context) {
+    ThemeData theme(Brightness brightness) => ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: const Color(0xFF3B6E8F),
+        brightness: brightness,
+      ),
+    );
+    return MaterialApp(
+      title: 'Voice comparison',
+      debugShowCheckedModeBanner: false,
+      theme: theme(Brightness.light),
+      darkTheme: theme(Brightness.dark),
+      home: ComparisonPage(comparison: comparison),
+    );
+  }
+}
+
+class ComparisonPage extends StatefulWidget {
+  const ComparisonPage({super.key, required this.comparison});
+
+  final Comparison comparison;
+
+  @override
+  State<ComparisonPage> createState() => _ComparisonPageState();
+}
+
+class _ComparisonPageState extends State<ComparisonPage> {
+  late final _story = StoryController(
+    widget.comparison.pronouncer,
+    text: passages.values.first,
+  );
+  final _storyFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.comparison.addListener(_follow);
+  }
+
+  void _follow() {
+    final spoken = widget.comparison.spoken;
+    _story.spoken = spoken == null ? null : (spoken.start, spoken.end);
+  }
+
+  @override
+  void dispose() {
+    widget.comparison.removeListener(_follow);
+    _story.dispose();
+    _storyFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([widget.comparison, _story]),
+    builder: (context, _) {
+      final comparison = widget.comparison;
+      final [a, b] = comparison.sides;
+      final canPlay = _story.text.trim().isNotEmpty && !comparison.busy;
+      void play(List<Side> order) => comparison.play(_story.text, order);
+
+      final cards = [
+        for (final side in comparison.sides)
+          SideCard(
+            comparison: comparison,
+            side: side,
+            onPlay: () => play([side]),
+          ),
+      ];
+      return Scaffold(
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, window) {
+              final wide = window.maxWidth >= 1000;
+              final controls = [
+                ...cards,
+                Row(
+                  spacing: 12,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed:
+                          canPlay &&
+                              comparison.canRead(a) &&
+                              comparison.canRead(b)
+                          ? () => play([a, b])
+                          : null,
+                      icon: const Icon(Icons.compare_arrows),
+                      label: const Text('Play A, then B'),
+                    ),
+                    if (comparison.busy)
+                      TextButton(
+                        onPressed: comparison.stop,
+                        child: const Text('Stop'),
+                      ),
+                    const Spacer(),
+                    _Threads(comparison: comparison),
+                  ],
+                ),
+                _Unread(
+                  pronunciation: _story.pronunciation,
+                  onPick: (word) {
+                    _story.select(word);
+                    _storyFocus.requestFocus();
+                  },
+                ),
+              ];
+              final story = _Story(
+                controller: _story,
+                focusNode: _storyFocus,
+                locked: comparison.busy,
+              );
+              return Padding(
+                padding: const EdgeInsets.all(16),
+                child: wide
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 16,
+                        children: [
+                          Expanded(child: story),
+                          SizedBox(
+                            width: 520,
+                            child: ListView.separated(
+                              itemCount: controls.length,
+                              itemBuilder: (_, i) => controls[i],
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: 16),
+                            ),
+                          ),
+                        ],
+                      )
+                    : ListView(
+                        children: [
+                          SizedBox(height: 360, child: story),
+                          for (final control in controls) ...[
+                            const SizedBox(height: 16),
+                            control,
+                          ],
+                        ],
+                      ),
+              );
+            },
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// The passages to pick from, over the text itself.
+class _Story extends StatelessWidget {
+  const _Story({
+    required this.controller,
+    required this.focusNode,
+    required this.locked,
+  });
+
+  final StoryController controller;
+  final FocusNode focusNode;
+
+  /// While a voice reads, so its place in the text stays right.
+  final bool locked;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 12,
+    children: [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final MapEntry(key: name, value: text) in passages.entries)
+            ChoiceChip(
+              label: Text(name),
+              selected: controller.text == text,
+              onSelected: locked ? null : (_) => controller.text = text,
+            ),
+          ActionChip(
+            avatar: const Icon(Icons.clear, size: 18),
+            label: const Text('Your own text'),
+            onPressed: locked
+                ? null
+                : () {
+                    controller.clear();
+                    focusNode.requestFocus();
+                  },
+          ),
+        ],
+      ),
+      Expanded(
+        child: TextField(
+          controller: controller,
+          focusNode: focusNode,
+          readOnly: locked,
+          expands: true,
+          maxLines: null,
+          textAlignVertical: TextAlignVertical.top,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.6),
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            hintText: 'Type or paste anything, such as a translated chapter.',
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _Threads extends StatelessWidget {
+  const _Threads({required this.comparison});
+
+  final Comparison comparison;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message:
+        'How much of the processor both sides use. One or two threads give '
+        'a rough idea of a slower device.',
+    child: DropdownButton<int?>(
+      value: comparison.threads,
+      underline: const SizedBox.shrink(),
+      onChanged: comparison.busy ? null : comparison.setThreads,
+      items: [
+        const DropdownMenuItem(child: Text('All threads')),
+        for (final count in threadChoices)
+          DropdownMenuItem(
+            value: count,
+            child: Text(count == 1 ? '1 thread' : '$count threads'),
+          ),
+      ],
+    ),
+  );
+}
+
+/// The words Kokoro skips, each once, with how often it comes up.
+class _Unread extends StatelessWidget {
+  const _Unread({required this.pronunciation, required this.onPick});
+
+  final Pronunciation pronunciation;
+  final ValueChanged<UnreadWord> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final total = pronunciation.wordCount;
+    if (total == 0) return const SizedBox.shrink();
+    final unread = pronunciation.unread;
+    final counts = <String, int>{};
+    final firsts = <String, UnreadWord>{};
+    for (final word in unread) {
+      counts.update(word.text, (count) => count + 1, ifAbsent: () => 1);
+      firsts.putIfAbsent(word.text, () => word);
+    }
+    final covered = (100 * (total - unread.length) / total).toStringAsFixed(1);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Text(
+          unread.isEmpty
+              ? 'The dictionary has every word.'
+              : 'Kokoro skips these. The dictionary has $covered% of the text.',
+          style: theme.textTheme.titleSmall,
+        ),
+        if (unread.any((word) => word.reason == UnreadReason.number))
+          Text('Numbers aren’t read yet.', style: theme.textTheme.bodySmall),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final MapEntry(key: word, value: count) in counts.entries)
+              ActionChip(
+                visualDensity: VisualDensity.compact,
+                label: Text(count == 1 ? word : '$word  $count'),
+                onPressed: () => onPick(firsts[word]!),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}

@@ -1,0 +1,29 @@
+name: local_speech_example
+description: Compares the voices of local_speech side by side.
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Plays the audio.
+  flutter_soloud: ^5.6.1
+  local_speech:
+    path: ..
+  # Material widgets, which Flutter 3.50 moved out of the SDK.
+  material_ui: ^1.1.0
+  path: ^1.9.0
+  path_provider: ^2.1.6
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

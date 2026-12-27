@@ -1,0 +1,55 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:flutter/services.dart';
+
+/// How US English words are pronounced, from Misaki: about 180,000 words in
+/// two lists, one checked by hand and one that isn't.
+class EnglishDictionary {
+  /// Values are the sound symbols, or a map of them by part of speech for
+  /// words like "read" that sound different in different sentences.
+  const EnglishDictionary(this._gold, this._silver);
+
+  final Map<String, Object?> _gold;
+  final Map<String, Object?> _silver;
+
+  /// Reads the dictionary that comes with the package, off the UI thread.
+  static Future<EnglishDictionary> load({AssetBundle? bundle}) async {
+    final assets = bundle ?? rootBundle;
+    final files = [
+      for (final name in ['us_gold', 'us_silver'])
+        (await assets.load(
+          'packages/local_speech/assets/english/$name.json.gz',
+        )).buffer.asUint8List(),
+    ];
+    return Isolate.run(() => EnglishDictionary.decode(files[0], files[1]));
+  }
+
+  factory EnglishDictionary.decode(List<int> gold, List<int> silver) {
+    Map<String, Object?> read(List<int> bytes) =>
+        (jsonDecode(utf8.decode(gzip.decode(bytes))) as Map)
+            .cast<String, Object?>();
+    return EnglishDictionary(read(gold), read(silver));
+  }
+
+  bool has(String word) => gold(word) != null || silver(word) != null;
+
+  Object? gold(String word) => _find(_gold, word);
+
+  Object? silver(String word) => _find(_silver, word);
+
+  /// A word at the start of a sentence is found by its small letters, and a
+  /// name written small by its capital.
+  static Object? _find(Map<String, Object?> words, String word) {
+    final exact = words[word];
+    if (exact != null || word.length < 2) return exact;
+    final lower = word.toLowerCase();
+    final capitalised = capitalise(lower);
+    if (word == lower) return words[capitalised];
+    return word == capitalised ? words[lower] : null;
+  }
+
+  static String capitalise(String word) =>
+      word.substring(0, 1).toUpperCase() + word.substring(1);
+}

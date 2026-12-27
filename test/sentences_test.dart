@@ -1,0 +1,68 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:local_speech/src/english/sentences.dart';
+
+List<String> split(String text) => [
+  for (final sentence in splitSentences(text)) sentence.of(text),
+];
+
+void main() {
+  test('sentences end at end marks, with the quotes that close after them', () {
+    expect(split('"Stop!" She ran. Was it over? Yes…'), [
+      '"Stop!"',
+      'She ran.',
+      'Was it over?',
+      'Yes…',
+    ]);
+  });
+
+  test('what is said and who says it stay together', () {
+    expect(split('"Why?" he asked. "Well... because."'), [
+      '"Why?" he asked.',
+      '"Well... because."',
+    ]);
+  });
+
+  test('titles and initials do not end a sentence', () {
+    expect(split('Mr. Okabe met Dr. J. Smith. It was I. No. 5 won.'), [
+      'Mr. Okabe met Dr. J. Smith.',
+      'It was I.',
+      'No. 5 won.',
+    ]);
+    expect(split('No. He left.'), ['No.', 'He left.']);
+  });
+
+  test('a line break ends a sentence and a paragraph', () {
+    const text = 'Chapter One\n\n  One. Two.\n';
+    final sentences = splitSentences(text);
+    expect(split(text), ['Chapter One', 'One.', 'Two.']);
+    expect(sentences.map((s) => s.endsParagraph), [true, false, true]);
+  });
+
+  group('a sentence too long for the model', () {
+    List<String> cut(String text, int longest) => [
+      for (final piece in cutToFit(
+        text,
+        TextSentence(0, text.length, endsParagraph: true),
+        (piece) => piece.length <= longest,
+      ))
+        piece.of(text),
+    ];
+
+    test('is cut at the last comma that fits', () {
+      expect(cut('One two, three four, five six seven.', 22), [
+        'One two, three four,',
+        'five six seven.',
+      ]);
+    });
+
+    test('is cut between words when there is no comma', () {
+      expect(cut('one two three four', 9), ['one two', 'three', 'four']);
+    });
+
+    test('is cut inside a word that alone is too long', () {
+      final pieces = cut('a' * 25, 10);
+      expect(pieces.join(), 'a' * 25);
+      expect(pieces.every((piece) => piece.length <= 10), isTrue);
+    });
+  });
+}

@@ -1,0 +1,74 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:local_speech/local_speech.dart';
+
+/// Makes a second of sound with half a second of silence on both sides.
+class _Engine implements SpeechEngine {
+  final read = <String>[];
+
+  @override
+  SpeechModel get model => SpeechModel.kokoro;
+
+  @override
+  bool fits(String text) => text.length <= 20;
+
+  @override
+  Future<SpeechAudio?> speak(
+    String text, {
+    required String voice,
+    double speed = 1,
+  }) async {
+    if (text == '***') return null;
+    read.add(text);
+    return SpeechAudio(Float32List(2000)..fillRange(500, 1500, 0.5), 1000);
+  }
+
+  @override
+  Future<void> close() async {}
+}
+
+void main() {
+  test(
+    'reads a text sentence by sentence, knowing where each one is',
+    () async {
+      const text = 'One two. Three four five, six seven.\n***\nEight.';
+      final engine = _Engine();
+      final sentences = await SpeechReader(
+        engine,
+      ).read(text, voice: 'v').toList();
+
+      expect(engine.read, [
+        'One two.',
+        'Three four five,',
+        'six seven.',
+        'Eight.',
+      ]);
+      expect([
+        for (final sentence in sentences)
+          text.substring(sentence.start, sentence.end),
+      ], engine.read);
+      final pauses = [for (final s in sentences) s.pauseAfter];
+      expect(pauses[1], lessThan(pauses[0]), reason: 'mid-sentence');
+      expect(pauses[2], greaterThan(pauses[0]), reason: 'end of a paragraph');
+    },
+  );
+
+  test('takes away the silence around a sentence', () async {
+    final sentence = await SpeechReader(
+      _Engine(),
+    ).read('One.', voice: 'v').single;
+    expect(sentence.audio.duration.inMilliseconds, closeTo(1080, 2));
+  });
+
+  test('a WAV file holds the sound and the pause after it', () {
+    final bytes = wavBytes(
+      SpeechAudio(Float32List.fromList([0, 1, -2]), 1000),
+      pauseAfter: const Duration(milliseconds: 5),
+    );
+    expect(bytes.length, 44 + 8 * 2);
+    final data = ByteData.sublistView(bytes);
+    expect(data.getInt16(46, Endian.little), 32767);
+    expect(data.getInt16(48, Endian.little), -32767);
+  });
+}

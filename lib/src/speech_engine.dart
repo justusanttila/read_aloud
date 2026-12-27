@@ -1,0 +1,88 @@
+import 'dart:typed_data';
+
+import 'english/pronouncer.dart';
+import 'files/model_store.dart';
+import 'files/speech_model.dart';
+import 'kokoro/kokoro_engine.dart';
+import 'runtime/neural_runtime.dart';
+import 'runtime/onnx_runtime.dart';
+import 'supertonic/supertonic_engine.dart';
+
+/// A preset voice of a model.
+class SpeechVoice {
+  const SpeechVoice(this.id, this.name);
+
+  /// What the model calls it, such as `af_heart`. Stable, so apps save this.
+  final String id;
+
+  /// What people see, such as "Heart, female".
+  final String name;
+}
+
+/// Mono audio, each sample between -1 and 1.
+class SpeechAudio {
+  const SpeechAudio(this.samples, this.sampleRate);
+
+  final Float32List samples;
+  final int sampleRate;
+
+  Duration get duration => Duration(
+    microseconds: samples.length * Duration.microsecondsPerSecond ~/ sampleRate,
+  );
+}
+
+/// A loaded voice model. Every model is used through this, whatever it needs
+/// inside, so an app can switch between them freely.
+abstract class SpeechEngine {
+  /// Opens [model] from the files [store] has downloaded.
+  ///
+  /// [threads] limits how many processor threads it uses; null leaves that
+  /// to the runtime. [pronouncer] is needed by the models that read sound
+  /// symbols ([SpeechModel.needsPronouncer]).
+  static Future<SpeechEngine> open(
+    SpeechModel model,
+    ModelStore store, {
+    EnglishPronouncer? pronouncer,
+    int? threads,
+    NeuralRuntime runtime = const OnnxNeuralRuntime(),
+  }) async {
+    final directory = store.directoryOf(model);
+    switch (model.kind) {
+      case SpeechModelKind.kokoro:
+        if (pronouncer == null) {
+          throw ArgumentError.notNull('pronouncer');
+        }
+        return KokoroEngine.open(
+          model,
+          directory,
+          pronouncer: pronouncer,
+          runtime: runtime,
+          threads: threads,
+        );
+      case SpeechModelKind.supertonic:
+        return SupertonicEngine.open(
+          model,
+          directory,
+          runtime: runtime,
+          threads: threads,
+        );
+    }
+  }
+
+  SpeechModel get model;
+
+  /// Whether [text] fits in one run of the model. Longer text has to be cut
+  /// before [speak].
+  bool fits(String text);
+
+  /// Makes the audio of one sentence, or null when nothing in it can be read
+  /// aloud. A [speed] of 1 is the model's normal pace.
+  Future<SpeechAudio?> speak(
+    String text, {
+    required String voice,
+    double speed = 1,
+  });
+
+  /// Frees the model's memory. The engine can't be used afterwards.
+  Future<void> close();
+}

@@ -1,0 +1,352 @@
+import '../speech_engine.dart' show SpeechVoice;
+
+/// Which engine a model runs in.
+enum SpeechModelKind { kokoro, supertonic }
+
+/// One file of a model, checked against its size and SHA-256 after download.
+class ModelFile {
+  const ModelFile(this.path, this.bytes, this.sha256, {String? remotePath})
+    : remotePath = remotePath ?? path;
+
+  /// Where it is kept, under the model's directory.
+  final String path;
+
+  /// Where it is under [SpeechModel.source].
+  final String remotePath;
+
+  final int bytes;
+  final String sha256;
+}
+
+/// A voice model that can be downloaded and opened.
+class SpeechModel {
+  const SpeechModel._({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.directory,
+    required this.mainFile,
+    required this.source,
+    required this.licence,
+    required this.licenceUrl,
+    required this.voices,
+    required this.files,
+  });
+
+  /// Stable, so apps can save which model was chosen.
+  final String id;
+  final String name;
+  final SpeechModelKind kind;
+
+  /// Models with the same directory share the files they have in common.
+  final String directory;
+
+  /// The file that tells this model from others in the same [directory].
+  final String mainFile;
+
+  /// The address the files are downloaded from, at one fixed revision, so a
+  /// later upload there can't change what an app gets.
+  final String source;
+  final String licence;
+  final String licenceUrl;
+
+  /// The first is the default.
+  final List<SpeechVoice> voices;
+  final List<ModelFile> files;
+
+  int get bytes => files.fold(0, (sum, file) => sum + file.bytes);
+
+  /// Whether it reads sound symbols rather than plain text.
+  bool get needsPronouncer => kind == SpeechModelKind.kokoro;
+
+  static const all = [kokoro, kokoroCompressed, supertonic3];
+
+  static const kokoro = SpeechModel._(
+    id: 'kokoro',
+    name: 'Kokoro',
+    kind: SpeechModelKind.kokoro,
+    directory: 'kokoro',
+    mainFile: 'model.onnx',
+    source: _kokoroSource,
+    licence: 'Apache 2.0',
+    licenceUrl: 'https://huggingface.co/hexgrad/Kokoro-82M',
+    voices: _kokoroVoices,
+    files: [
+      ModelFile(
+        'model.onnx',
+        325532232,
+        '8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb',
+        remotePath: 'onnx/model.onnx',
+      ),
+      ..._kokoroVoiceFiles,
+    ],
+  );
+
+  /// Smaller to download and lighter on memory, not always faster.
+  static const kokoroCompressed = SpeechModel._(
+    id: 'kokoro-compressed',
+    name: 'Kokoro, compressed',
+    kind: SpeechModelKind.kokoro,
+    directory: 'kokoro',
+    mainFile: 'model_quantized.onnx',
+    source: _kokoroSource,
+    licence: 'Apache 2.0',
+    licenceUrl: 'https://huggingface.co/hexgrad/Kokoro-82M',
+    voices: _kokoroVoices,
+    files: [
+      ModelFile(
+        'model_quantized.onnx',
+        92361116,
+        'fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478',
+        remotePath: 'onnx/model_quantized.onnx',
+      ),
+      ..._kokoroVoiceFiles,
+    ],
+  );
+
+  /// Its licence travels with the files: an app that offers this model has
+  /// to pass the licence and its use restrictions on to its users.
+  static const supertonic3 = SpeechModel._(
+    id: 'supertonic-3',
+    name: 'Supertonic 3',
+    kind: SpeechModelKind.supertonic,
+    directory: 'supertonic-3',
+    mainFile: 'onnx/vector_estimator.onnx',
+    source:
+        'https://huggingface.co/Supertone/supertonic-3/resolve/'
+        '3cadd1ee6394adea1bd021217a0e650ede09a323',
+    licence: 'OpenRAIL-M',
+    licenceUrl:
+        'https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE',
+    voices: [
+      SpeechVoice('F1', 'F1, female'),
+      SpeechVoice('F2', 'F2, female'),
+      SpeechVoice('F3', 'F3, female'),
+      SpeechVoice('F4', 'F4, female'),
+      SpeechVoice('F5', 'F5, female'),
+      SpeechVoice('M1', 'M1, male'),
+      SpeechVoice('M2', 'M2, male'),
+      SpeechVoice('M3', 'M3, male'),
+      SpeechVoice('M4', 'M4, male'),
+      SpeechVoice('M5', 'M5, male'),
+    ],
+    files: [
+      ModelFile(
+        'LICENSE',
+        15007,
+        '0d944a9110fed9a9602d60e0423a272903e7bd21ab060490774efc77c2275e9f',
+      ),
+      ModelFile(
+        'onnx/duration_predictor.onnx',
+        3700147,
+        'c3eb91414d5ff8a7a239b7fe9e34e7e2bf8a8140d8375ffb14718b1c639325db',
+      ),
+      ModelFile(
+        'onnx/text_encoder.onnx',
+        36416150,
+        'c7befd5ea8c3119769e8a6c1486c4edc6a3bc8365c67621c881bbb774b9902ff',
+      ),
+      ModelFile(
+        'onnx/vector_estimator.onnx',
+        256534781,
+        '883ac868ea0275ef0e991524dc64f16b3c0376efd7c320af6b53f5b780d7c61c',
+      ),
+      ModelFile(
+        'onnx/vocoder.onnx',
+        101424195,
+        '085de76dd8e8d5836d6ca66826601f615939218f90e519f70ee8a36ed2a4c4ba',
+      ),
+      ModelFile(
+        'onnx/tts.json',
+        8253,
+        '42078d3aef1cd43ab43021f3c54f47d2d75ceb4e75f627f118890128b06a0d09',
+      ),
+      ModelFile(
+        'onnx/unicode_indexer.json',
+        277676,
+        '9bf7346e43883a81f8645c81224f786d43c5b57f3641f6e7671a7d6c493cb24f',
+      ),
+      ModelFile(
+        'voice_styles/F1.json',
+        292046,
+        'bbdec6ee00231c2c742ad05483df5334cab3b52fda3ba38e6a07059c4563dbc2',
+      ),
+      ModelFile(
+        'voice_styles/F2.json',
+        292423,
+        '7c722c6a72707b1a77f035d67f0d1351ba187738e06f7683e8c72b1df3477fc6',
+      ),
+      ModelFile(
+        'voice_styles/F3.json',
+        290794,
+        '12f6ef2573baa2defa1128069cb59f203e3ab67c92af77b42df8a0e3a2f7c6ab',
+      ),
+      ModelFile(
+        'voice_styles/F4.json',
+        291808,
+        'c2fa764c1225a76dfc3e2c73e8aa4f70d9ee48793860eb34c295fff01c2e032b',
+      ),
+      ModelFile(
+        'voice_styles/F5.json',
+        291479,
+        '45966e73316415626cf41a7d1c6f3b4c70dbc1ba2bee5c1978ef0ce33244fc8d',
+      ),
+      ModelFile(
+        'voice_styles/M1.json',
+        291748,
+        'e35604687f5d23694b8e91593a93eec0e4eca6c0b02bb8ed69139ab2ea6b0a5b',
+      ),
+      ModelFile(
+        'voice_styles/M2.json',
+        292055,
+        'b76cbf62bac707c710cf0ae5aba5e31eea1a6339a9734bfae33ab98499534a50',
+      ),
+      ModelFile(
+        'voice_styles/M3.json',
+        290198,
+        'ea1ac35ccb91b0d7ecad533a2fbd0eec10c91513d8951e3b25fbba99954e159b',
+      ),
+      ModelFile(
+        'voice_styles/M4.json',
+        291522,
+        'ca8eefad4fcd989c9379032ff3e50738adc547eeb5e221b82593a6d7b3bac303',
+      ),
+      ModelFile(
+        'voice_styles/M5.json',
+        291469,
+        'dd22b92740314321f8ae11c5e87f8dd60d060f15dd3a632b5adf77f471f77af2',
+      ),
+    ],
+  );
+}
+
+const _kokoroSource =
+    'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/'
+    '1939ad2a8e416c0acfeecc08a694d14ef25f2231';
+
+/// The American voices. British ones need a dictionary of their own.
+const _kokoroVoices = [
+  SpeechVoice('af_heart', 'Heart, female'),
+  SpeechVoice('af_alloy', 'Alloy, female'),
+  SpeechVoice('af_aoede', 'Aoede, female'),
+  SpeechVoice('af_bella', 'Bella, female'),
+  SpeechVoice('af_jessica', 'Jessica, female'),
+  SpeechVoice('af_kore', 'Kore, female'),
+  SpeechVoice('af_nicole', 'Nicole, female'),
+  SpeechVoice('af_nova', 'Nova, female'),
+  SpeechVoice('af_river', 'River, female'),
+  SpeechVoice('af_sarah', 'Sarah, female'),
+  SpeechVoice('af_sky', 'Sky, female'),
+  SpeechVoice('am_adam', 'Adam, male'),
+  SpeechVoice('am_echo', 'Echo, male'),
+  SpeechVoice('am_eric', 'Eric, male'),
+  SpeechVoice('am_fenrir', 'Fenrir, male'),
+  SpeechVoice('am_liam', 'Liam, male'),
+  SpeechVoice('am_michael', 'Michael, male'),
+  SpeechVoice('am_onyx', 'Onyx, male'),
+  SpeechVoice('am_puck', 'Puck, male'),
+  SpeechVoice('am_santa', 'Santa, male'),
+];
+
+const _kokoroVoiceFiles = [
+  ModelFile(
+    'voices/af_alloy.bin',
+    522240,
+    'c4a6b876047fd7fb472edf4ebd63cfac7c3b958a7cae7c106e8f038ca6308c45',
+  ),
+  ModelFile(
+    'voices/af_aoede.bin',
+    522240,
+    '4a004c33430762e2461eedb2013fad808ef4ab3121f5300f554476caf58d8361',
+  ),
+  ModelFile(
+    'voices/af_bella.bin',
+    522240,
+    'f69d836209b78eb8c66e75e3cda491e26ea838a3674257e9d4e5703cbaf55c8b',
+  ),
+  ModelFile(
+    'voices/af_heart.bin',
+    522240,
+    'd583ccff3cdca2f7fae535cb998ac07e9fcb90f09737b9a41fa2734ec44a8f0b',
+  ),
+  ModelFile(
+    'voices/af_jessica.bin',
+    522240,
+    'a240a5e3c15b43563d6e923bdca8ef5613a23471d9b77653694012435df23bd8',
+  ),
+  ModelFile(
+    'voices/af_kore.bin',
+    522240,
+    '9be5221b6a941c04b561959b8ff0b06e809444dcc4ab7e75a7b23606f691819e',
+  ),
+  ModelFile(
+    'voices/af_nicole.bin',
+    522240,
+    'cd2191ab31b914ed7b318416b0e4440fdf392ddad9106a060819aa600a64f59a',
+  ),
+  ModelFile(
+    'voices/af_nova.bin',
+    522240,
+    '18778272caa0d0eebaea251c35fd635f038434f9eee5e691d02a174bd328414f',
+  ),
+  ModelFile(
+    'voices/af_river.bin',
+    522240,
+    '00a2bcf82b1d86e8f19902ede58c65ccf6c0e43b44b7d74fad54e5d8933c9c30',
+  ),
+  ModelFile(
+    'voices/af_sarah.bin',
+    522240,
+    '4409fbc125afabacc615d94db5398d847006a737b0247d6892b7a9a0007a2f0a',
+  ),
+  ModelFile(
+    'voices/af_sky.bin',
+    522240,
+    '4435255c9744f3f31659e0d714ab7689bf65d9e77ec1cce060f083912614f0b9',
+  ),
+  ModelFile(
+    'voices/am_adam.bin',
+    522240,
+    '162b035ed91cfc48b6046982184c645f72edcdd1b82843347f605d7bf7b15716',
+  ),
+  ModelFile(
+    'voices/am_echo.bin',
+    522240,
+    '3968b92c3c4cd1c4416dbded36c13eaa388a90d5788d02a13e4d781f5f8cf3c3',
+  ),
+  ModelFile(
+    'voices/am_eric.bin',
+    522240,
+    'e8b5be17edd1e3636901ce7598baafe2dc8dd8ff707a0c23bf9e461add7e2832',
+  ),
+  ModelFile(
+    'voices/am_fenrir.bin',
+    522240,
+    'c27989f741f7ee34d273a39d8a595cc0837d35f5ced9a29b7cc162614616df43',
+  ),
+  ModelFile(
+    'voices/am_liam.bin',
+    522240,
+    '52403be32fd047c6a44517cb0bcd6b134f2a18baa73e70ef41651e0eab921ade',
+  ),
+  ModelFile(
+    'voices/am_michael.bin',
+    522240,
+    '1d1f21dd8da39c30705cd4c75d039d265e9bc4a2a93ed09bc9e1b1225eb95ba1',
+  ),
+  ModelFile(
+    'voices/am_onyx.bin',
+    522240,
+    'da5d135b424164916d75a68ffb4c2abce3d7d5ccc82dd1ee6cf447ce286145e6',
+  ),
+  ModelFile(
+    'voices/am_puck.bin',
+    522240,
+    'fcf73c989033e9233e0b98713eca600c8c74dcc1614b37009d5450ff4a2274a0',
+  ),
+  ModelFile(
+    'voices/am_santa.bin',
+    522240,
+    '61150cf726ab6c5ed7a99f90a304f91f5a72c00c592e89ec94e5df11c319227a',
+  ),
+];

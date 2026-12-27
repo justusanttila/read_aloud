@@ -4,12 +4,21 @@ import 'package:material_ui/material_ui.dart';
 /// The text both sides read, with the words Kokoro guesses or skips marked
 /// and the sentence being read highlighted.
 class StoryController extends TextEditingController {
-  StoryController(this.pronouncer, {super.text}) {
+  StoryController(this._pronouncer, {super.text}) {
     _lookUp();
     addListener(_lookUp);
   }
 
-  final EnglishPronouncer pronouncer;
+  /// Whose dictionary the marks go by.
+  EnglishPronouncer get pronouncer => _pronouncer;
+  EnglishPronouncer _pronouncer;
+  set pronouncer(EnglishPronouncer value) {
+    if (value == _pronouncer) return;
+    _pronouncer = value;
+    _lookedUp = null;
+    notifyListeners();
+  }
+
   late Pronunciation pronunciation;
   String? _lookedUp;
 

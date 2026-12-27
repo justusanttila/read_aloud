@@ -1,7 +1,7 @@
 name: local_speech_example
 description: Compares the voices of local_speech side by side.
 publish_to: 'none'
-version: 1.1.0+2
+version: 1.2.0+3
 
 environment:
   sdk: ^3.12.1

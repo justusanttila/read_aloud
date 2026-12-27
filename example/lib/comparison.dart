@@ -19,6 +19,11 @@ class Side {
   final String label;
   SpeechModel model;
   String voice;
+
+  /// The [voice] with its name and what it sounds like.
+  SpeechVoice get chosen =>
+      model.voices.firstWhere((other) => other.id == voice);
+
   double speed = 1;
 
   /// How many times the sound is refined, for a model that does that.
@@ -45,13 +50,24 @@ class Side {
 
 /// What the window shows: two [sides] reading the same text.
 class Comparison extends ChangeNotifier {
-  Comparison(this.store, this.pronouncer, {SentencePlayer? player})
+  Comparison(this.store, this.pronouncers, {SentencePlayer? player})
     : _player = player ?? SentencePlayer() {
     unawaited(_lookForModels());
   }
 
   final ModelStore store;
-  final EnglishPronouncer pronouncer;
+  final Map<EnglishAccent, EnglishPronouncer> pronouncers;
+
+  /// The one whose guesses the window shows: that of the side that is
+  /// reading, or else of the first side that needs one.
+  EnglishPronouncer get pronouncer {
+    final voices = [
+      for (final side in [?reading, ...sides])
+        if (side.model.needsPronouncer) side.chosen,
+    ];
+    return pronouncers[voices.firstOrNull?.accent ?? EnglishAccent.american]!;
+  }
+
   final SentencePlayer _player;
 
   final sides = [
@@ -60,6 +76,9 @@ class Comparison extends ChangeNotifier {
   ];
 
   final downloaded = <String>{};
+
+  /// How many bytes each model still has to download.
+  final missing = <String, int>{};
   final downloads = <String, DownloadProgress>{};
 
   /// What went wrong last, by model.
@@ -91,7 +110,12 @@ class Comparison extends ChangeNotifier {
 
   Future<void> _lookForModels() async {
     for (final model in SpeechModel.all) {
-      if (await store.isDownloaded(model)) downloaded.add(model.id);
+      final bytes = missing[model.id] = await store.bytesMissing(model);
+      if (bytes == 0) {
+        downloaded.add(model.id);
+      } else {
+        downloaded.remove(model.id);
+      }
     }
     notifyListeners();
   }
@@ -138,7 +162,7 @@ class Comparison extends ChangeNotifier {
 
   Future<void> download(SpeechModel model) async {
     errors.remove(model.id);
-    downloads[model.id] = DownloadProgress(0, model.bytes);
+    downloads[model.id] = DownloadProgress(0, missing[model.id] ?? model.bytes);
     notifyListeners();
     try {
       await for (final progress in store.download(model)) {
@@ -164,8 +188,7 @@ class Comparison extends ChangeNotifier {
       await _engines.remove(key)?.close();
     }
     await store.delete(model);
-    downloaded.remove(model.id);
-    notifyListeners();
+    await _lookForModels();
   }
 
   bool canRead(Side side) =>
@@ -247,7 +270,7 @@ class Comparison extends ChangeNotifier {
     final engine = await SpeechEngine.open(
       model,
       store,
-      pronouncer: pronouncer,
+      pronouncers: pronouncers,
       threads: threads,
     );
     await engine.speak(_throwaway, voice: voice);

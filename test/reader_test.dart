@@ -14,7 +14,7 @@ class _Engine implements SpeechEngine {
   bool stopsAtEllipsis = false;
 
   @override
-  bool fits(String text) => text.length <= 20;
+  bool fits(String text, {required String voice}) => text.length <= 20;
 
   @override
   Future<SpeechAudio?> speak(

@@ -143,4 +143,39 @@ void main() {
       expect(guessing.pronounce('Ask 田中.').unread.single.text, '田中');
     });
   });
+
+  group('for a British voice', () {
+    late EnglishPronouncer british;
+    setUpAll(() {
+      List<int> read(String name) =>
+          File('assets/english/gb_$name.gz').readAsBytesSync();
+      british = EnglishPronouncer(
+        EnglishDictionary.decode(read('gold.json'), read('silver.json')),
+        guesser: WordGuesser.decode(
+          read('guesser.bin'),
+          accent: EnglishAccent.british,
+        ),
+        accent: EnglishAccent.british,
+      );
+    });
+    String say(String text) => british.pronounce(text).symbols;
+
+    test('words sound as Misaki has them', () {
+      expect(say('hot bath'), 'hˈɒt bˈɑːθ');
+      expect(say('He used to go'), 'hˌiː jˈuːst tə ɡˌQ');
+    });
+
+    test('endings are British: no soft t, and an r only before a vowel', () {
+      expect(say('waited boxes'), 'wˈAtɪd bˈɒksɪz');
+      expect(say('waiting'), 'wˈAtɪŋ');
+      expect(say('wander'), 'wˈɒndə');
+      expect(say('wandering'), 'wˈɒndəɹɪŋ');
+    });
+
+    test('unknown names are guessed in the same accent', () {
+      expect(say('Vorngard'), 'vˈɔːnɡɑːd');
+      expect(say('Shirogane'), 'ʃˌiɹQɡˈɑːnA');
+      expect(say('Guildmaster'), 'ɡˈɪldmˌɑːstə');
+    });
+  });
 }

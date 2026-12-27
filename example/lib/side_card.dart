@@ -62,6 +62,10 @@ class SideCard extends StatelessWidget {
                     values: {
                       for (final voice in model.voices) voice.id: voice.name,
                     },
+                    details: {
+                      for (final voice in model.voices)
+                        voice.id: ?voice.description,
+                    },
                     onChanged: comparison.busy
                         ? null
                         : (voice) => comparison.change(side, voice: voice),
@@ -69,6 +73,8 @@ class SideCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (side.chosen.description case final description?)
+              Text(description, style: theme.textTheme.bodySmall),
             if (model.hasSpeed)
               SliderSetting(
                 label: 'Speed',
@@ -200,13 +206,13 @@ class _Download extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final progress = comparison.downloads[model.id];
-    // Kokoro's two versions share their voices, so they take turns.
+    // Kokoro's versions share their voices, so they take turns.
     final waits = comparison.downloads.keys.any(
       (id) => SpeechModel.all
           .where((other) => other.id == id)
           .any((other) => other.directory == model.directory),
     );
-    String megabytes(int bytes) => (bytes / 1e6).toStringAsFixed(0);
+    String megabytes(int bytes) => (bytes / 1e6).ceil().toString();
     return Row(
       spacing: 16,
       children: [
@@ -214,7 +220,9 @@ class _Download extends StatelessWidget {
           FilledButton.tonalIcon(
             onPressed: waits ? null : () => comparison.download(model),
             icon: const Icon(Icons.download),
-            label: Text('Download ${megabytes(model.bytes)} MB'),
+            label: Text(
+              'Download ${megabytes(comparison.missing[model.id] ?? model.bytes)} MB',
+            ),
           ),
           Expanded(
             child: Text(
@@ -284,11 +292,15 @@ class _Picker<T> extends StatelessWidget {
     required this.value,
     required this.values,
     required this.onChanged,
+    this.details = const {},
   });
 
   final String label;
   final T value;
   final Map<T, String> values;
+
+  /// More about each value, shown under it in the open list.
+  final Map<T, String> details;
   final ValueChanged<T>? onChanged;
 
   @override
@@ -303,6 +315,13 @@ class _Picker<T> extends StatelessWidget {
         value: value,
         isDense: true,
         isExpanded: true,
+        itemHeight: null,
+        menuWidth: details.isEmpty ? null : 440,
+        menuMaxHeight: 560,
+        selectedItemBuilder: (_) => [
+          for (final name in values.values)
+            Text(name, overflow: TextOverflow.ellipsis),
+        ],
         onChanged: onChanged == null
             ? null
             : (value) {
@@ -312,7 +331,20 @@ class _Picker<T> extends StatelessWidget {
           for (final MapEntry(:key, value: name) in values.entries)
             DropdownMenuItem(
               value: key,
-              child: Text(name, overflow: TextOverflow.ellipsis),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name),
+                    if (details[key] case final detail?)
+                      Text(
+                        detail,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                  ],
+                ),
+              ),
             ),
         ],
       ),

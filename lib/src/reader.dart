@@ -51,13 +51,12 @@ class SpeechReader {
   }) async* {
     // A faster voice rests less too.
     final restScale = engine.model.hasSpeed ? pauses / speed : pauses;
-    for (final sentence in joinShort(text, splitSentences(text), engine.fits)) {
+    bool fits(String text) => engine.fits(text, voice: voice);
+    for (final sentence in joinShort(text, splitSentences(text), fits)) {
       final parts = engine.stopsAtEllipsis
           ? [sentence]
           : cutAtEllipses(text, sentence);
-      final pieces = [
-        for (final part in parts) ...cutToFit(text, part, engine.fits),
-      ];
+      final pieces = [for (final part in parts) ...cutToFit(text, part, fits)];
       for (final piece in pieces) {
         final watch = Stopwatch()..start();
         final audio = await engine.speak(

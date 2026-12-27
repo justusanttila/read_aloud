@@ -1,3 +1,4 @@
+import '../english/accent.dart';
 import '../speech_engine.dart' show SpeechVoice;
 
 /// Which engine a model runs in.
@@ -11,7 +12,13 @@ class ModelFile {
     this.sha256, {
     String? remotePath,
     this.source,
-  }) : remotePath = remotePath ?? path;
+  }) : remotePath = remotePath ?? path,
+       asset = null;
+
+  /// A file that comes with the package, compressed, and is only unpacked.
+  const ModelFile.bundled(this.path, this.bytes, this.sha256, this.asset)
+    : remotePath = path,
+      source = null;
 
   /// Where it is kept, under the model's directory.
   final String path;
@@ -21,6 +28,9 @@ class ModelFile {
 
   /// The address it is downloaded from, where that isn't its model's.
   final String? source;
+
+  /// Where it is among the package's assets, if it isn't downloaded.
+  final String? asset;
 
   final int bytes;
   final String sha256;
@@ -76,7 +86,13 @@ class SpeechModel {
   /// Whether it reads sound symbols rather than plain text.
   bool get needsPronouncer => kind == SpeechModelKind.kokoro;
 
-  static const all = [kokoro, kokoroCompressed, supertonic3, chatterboxTurbo];
+  static const all = [
+    kokoro,
+    kokoroHalf,
+    kokoroCompressed,
+    supertonic3,
+    chatterboxTurbo,
+  ];
 
   static const kokoro = SpeechModel._(
     id: 'kokoro',
@@ -94,6 +110,38 @@ class SpeechModel {
         325532232,
         '8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb',
         remotePath: 'onnx/model.onnx',
+      ),
+      ..._kokoroVoiceFiles,
+    ],
+  );
+
+  /// The full model with its weights stored at half precision: half the
+  /// download, the same speed, and hardly a difference to hear. The published
+  /// half precision file goes silent now and then when it is run as it is, so
+  /// it only gives the weights here and the calculation comes with the
+  /// package (tool/make_half_kokoro.py).
+  static const kokoroHalf = SpeechModel._(
+    id: 'kokoro-fp16',
+    name: 'Kokoro, fp16',
+    kind: SpeechModelKind.kokoro,
+    directory: 'kokoro',
+    mainFile: 'model_fp16_graph.onnx',
+    source: _kokoroSource,
+    licence: 'Apache 2.0',
+    licenceUrl: 'https://huggingface.co/hexgrad/Kokoro-82M',
+    voices: _kokoroVoices,
+    files: [
+      ModelFile(
+        'model_fp16.onnx',
+        163234740,
+        'ba4527a874b42b21e35f468c10d326fdff3c7fc8cac1f85e9eb6c0dfc35c334a',
+        remotePath: 'onnx/model_fp16.onnx',
+      ),
+      ModelFile.bundled(
+        'model_fp16_graph.onnx',
+        1264054,
+        'df1b0252a54a2a35f13ab7073583ab1dd8bfebba8e0784896344927a3c1fa6ef',
+        'packages/local_speech/assets/kokoro/model_fp16_graph.onnx.gz',
       ),
       ..._kokoroVoiceFiles,
     ],
@@ -136,17 +184,58 @@ class SpeechModel {
     licence: 'OpenRAIL-M',
     licenceUrl:
         'https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE',
+    // Described as in Supertone's own guide to its voices, in fewer words.
     voices: [
-      SpeechVoice('F1', 'F1, female'),
-      SpeechVoice('F2', 'F2, female'),
-      SpeechVoice('F3', 'F3, female'),
-      SpeechVoice('F4', 'F4, female'),
-      SpeechVoice('F5', 'F5, female'),
-      SpeechVoice('M1', 'M1, male'),
-      SpeechVoice('M2', 'M2, male'),
-      SpeechVoice('M3', 'M3, male'),
-      SpeechVoice('M4', 'M4, male'),
-      SpeechVoice('M5', 'M5, male'),
+      SpeechVoice(
+        'F1',
+        'F1, female',
+        description: 'Calm and steady, slightly low.',
+      ),
+      SpeechVoice(
+        'F2',
+        'F2, female',
+        description: 'Bright and cheerful; playful and youthful.',
+      ),
+      SpeechVoice(
+        'F3',
+        'F3, female',
+        description: 'Clear and professional, like an announcer.',
+      ),
+      SpeechVoice(
+        'F4',
+        'F4, female',
+        description: 'Crisp and confident, with expressive delivery.',
+      ),
+      SpeechVoice(
+        'F5',
+        'F5, female',
+        description: 'Kind and gentle; soft-spoken and soothing.',
+      ),
+      SpeechVoice(
+        'M1',
+        'M1, male',
+        description: 'Lively and upbeat, with a clear, confident tone.',
+      ),
+      SpeechVoice(
+        'M2',
+        'M2, male',
+        description: 'Deep and robust; calm, composed and serious.',
+      ),
+      SpeechVoice(
+        'M3',
+        'M3, male',
+        description: 'Polished and authoritative, like a presenter.',
+      ),
+      SpeechVoice(
+        'M4',
+        'M4, male',
+        description: 'Soft, gentle and friendly, with a youthful tone.',
+      ),
+      SpeechVoice(
+        'M5',
+        'M5, male',
+        description: 'Warm, soft-spoken and soothing, like a storyteller.',
+      ),
     ],
     files: [
       ModelFile(
@@ -251,7 +340,13 @@ class SpeechModel {
         'd21799bd0354adb85e348b8a0442a8405110a2cf',
     licence: 'MIT',
     licenceUrl: 'https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX',
-    voices: [SpeechVoice('default', 'Default')],
+    voices: [
+      SpeechVoice(
+        'default',
+        'Default',
+        description: 'Low and bright, with a lot of expression.',
+      ),
+    ],
     files: [
       ModelFile(
         'onnx/embed_tokens_q4.onnx',
@@ -316,27 +411,205 @@ const _kokoroSource =
     '1939ad2a8e416c0acfeecc08a694d14ef25f2231';
 
 /// The American voices. British ones need a dictionary of their own.
+/// The descriptions come from measuring each voice on the same passage: how
+/// high it is, how much its pitch moves, how bright and how fast it is. High
+/// and low are among voices of the same sex. The grades are from the makers'
+/// VOICES.md and stand for how good and how plentiful the training speech was.
 const _kokoroVoices = [
-  SpeechVoice('af_heart', 'Heart, female'),
-  SpeechVoice('af_alloy', 'Alloy, female'),
-  SpeechVoice('af_aoede', 'Aoede, female'),
-  SpeechVoice('af_bella', 'Bella, female'),
-  SpeechVoice('af_jessica', 'Jessica, female'),
-  SpeechVoice('af_kore', 'Kore, female'),
-  SpeechVoice('af_nicole', 'Nicole, female'),
-  SpeechVoice('af_nova', 'Nova, female'),
-  SpeechVoice('af_river', 'River, female'),
-  SpeechVoice('af_sarah', 'Sarah, female'),
-  SpeechVoice('af_sky', 'Sky, female'),
-  SpeechVoice('am_adam', 'Adam, male'),
-  SpeechVoice('am_echo', 'Echo, male'),
-  SpeechVoice('am_eric', 'Eric, male'),
-  SpeechVoice('am_fenrir', 'Fenrir, male'),
-  SpeechVoice('am_liam', 'Liam, male'),
-  SpeechVoice('am_michael', 'Michael, male'),
-  SpeechVoice('am_onyx', 'Onyx, male'),
-  SpeechVoice('am_puck', 'Puck, male'),
-  SpeechVoice('am_santa', 'Santa, male'),
+  SpeechVoice(
+    'af_heart',
+    'Heart, US female',
+    description:
+        'Fairly high, with some melody. The best of all by its makers’ own grades (A).',
+
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'af_alloy',
+    'Alloy, US female',
+    description: 'Low and even. Makers’ grade C.',
+
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'af_aoede',
+    'Aoede, US female',
+    description: 'Mid-pitched and mellow, with some melody. Makers’ grade C+.',
+
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'af_bella',
+    'Bella, US female',
+    description:
+        'Fairly high, mellow and even. Trained on many hours of speech; makers’ grade A-.',
+
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'af_jessica',
+    'Jessica, US female',
+    description: 'High, bright and quick. Makers’ grade D.',
+
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'af_kore',
+    'Kore, US female',
+    description: 'Low and mellow, with a lot of melody. Makers’ grade C+.',
+
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'af_nicole',
+    'Nicole, US female',
+    description: 'Slow and breathy, close to a whisper. Makers’ grade B-.',
+
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'af_nova',
+    'Nova, US female',
+    description: 'Low and mellow. Makers’ grade C.',
+
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'af_river',
+    'River, US female',
+    description:
+        'Mid-pitched, bright and even, a little quick. Makers’ grade D.',
+
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'af_sarah',
+    'Sarah, US female',
+    description:
+        'Fairly high and bright, with a lot of melody. Makers’ grade C+.',
+
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'af_sky',
+    'Sky, US female',
+    description:
+        'Low and soft, with some melody. Made from only minutes of speech; makers’ grade C-.',
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'am_adam',
+    'Adam, US male',
+    description:
+        'Mid-pitched and slightly rough. The lowest of all by its makers’ grades (F+).',
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'am_echo',
+    'Echo, US male',
+    description: 'Low, with some melody. Makers’ grade D.',
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'am_eric',
+    'Eric, US male',
+    description: 'High for a man, clear and quick. Makers’ grade D.',
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'am_fenrir',
+    'Fenrir, US male',
+    description: 'Mid-pitched and very lively. Makers’ grade C+.',
+
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'am_liam',
+    'Liam, US male',
+    description: 'Mid-pitched, bright, quick and lively. Makers’ grade D.',
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'am_michael',
+    'Michael, US male',
+    description: 'Mid-pitched and bright, at a calm pace. Makers’ grade C+.',
+
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'am_onyx',
+    'Onyx, US male',
+    description: 'Very deep, soft and even. Makers’ grade D.',
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'am_puck',
+    'Puck, US male',
+    description: 'Low and lively. Makers’ grade C+.',
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'am_santa',
+    'Santa, US male',
+    description:
+        'High for a man, rough and the liveliest of all: a character voice. Makers’ grade D-.',
+
+    accent: EnglishAccent.american,
+  ),
+  SpeechVoice(
+    'bf_emma',
+    'Emma, UK female',
+    description:
+        'Mid-pitched, bright and even. The best British voice by its makers’ grades (B-).',
+    accent: EnglishAccent.british,
+  ),
+  SpeechVoice(
+    'bf_alice',
+    'Alice, UK female',
+    description: 'The highest of all, and lively. Makers’ grade D.',
+
+    accent: EnglishAccent.british,
+  ),
+  SpeechVoice(
+    'bf_isabella',
+    'Isabella, UK female',
+    description: 'High and even. Makers’ grade C.',
+
+    accent: EnglishAccent.british,
+  ),
+  SpeechVoice(
+    'bf_lily',
+    'Lily, UK female',
+    description: 'Mid-pitched and lively. Makers’ grade D.',
+    accent: EnglishAccent.british,
+  ),
+  SpeechVoice(
+    'bm_george',
+    'George, UK male',
+    description: 'High for a man, clear and unhurried. Makers’ grade C.',
+
+    accent: EnglishAccent.british,
+  ),
+  SpeechVoice(
+    'bm_daniel',
+    'Daniel, UK male',
+    description: 'Mid-pitched, soft and even, a little quick. Makers’ grade D.',
+
+    accent: EnglishAccent.british,
+  ),
+  SpeechVoice(
+    'bm_fable',
+    'Fable, UK male',
+    description: 'Mid-pitched, very bright and lively. Makers’ grade C.',
+    accent: EnglishAccent.british,
+  ),
+  SpeechVoice(
+    'bm_lewis',
+    'Lewis, UK male',
+    description:
+        'The deepest of all, slow and slightly rough. Makers’ grade D+.',
+    accent: EnglishAccent.british,
+  ),
 ];
 
 const _kokoroVoiceFiles = [
@@ -439,5 +712,45 @@ const _kokoroVoiceFiles = [
     'voices/am_santa.bin',
     522240,
     '61150cf726ab6c5ed7a99f90a304f91f5a72c00c592e89ec94e5df11c319227a',
+  ),
+  ModelFile(
+    'voices/bf_alice.bin',
+    522240,
+    '08afa6ba24da61ea5e8efa139e5aadc938d83f0a6da5a900adaf763ac1da5573',
+  ),
+  ModelFile(
+    'voices/bf_emma.bin',
+    522240,
+    '669fe0647f9dd04fcab92f1439a40eeb4c8b4ab1f82e4996fe3d918ce4a63b73',
+  ),
+  ModelFile(
+    'voices/bf_isabella.bin',
+    522240,
+    '3754352c4aaa46d17f27654ab7518d65b62ad6163a0f55a5f4330c2da2c4e94f',
+  ),
+  ModelFile(
+    'voices/bf_lily.bin',
+    522240,
+    '5e0ee32ebe64a467124976b14e69590746f1c4ce41a12b587a50c862edfea335',
+  ),
+  ModelFile(
+    'voices/bm_daniel.bin',
+    522240,
+    '6b3194bbceffb746733cbc22c8f593dd44e401a71d53895a2dca891bc595a1e8',
+  ),
+  ModelFile(
+    'voices/bm_fable.bin',
+    522240,
+    'f889083196807b4adb15e9204252165f503b8d33d3982e681c52443c49d798f1',
+  ),
+  ModelFile(
+    'voices/bm_george.bin',
+    522240,
+    'c4b235a4c1f2cd3b939fed08b899ce9385638b763f7b73a59616c4fc9bd6c9bc',
+  ),
+  ModelFile(
+    'voices/bm_lewis.bin',
+    522240,
+    'b8f671cef828c30e66fdf0b0756a76bba58f6bb3398cbbf27058642acbcedb97',
   ),
 ];

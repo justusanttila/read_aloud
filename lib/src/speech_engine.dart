@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'chatterbox/chatterbox_engine.dart';
+import 'english/accent.dart';
 import 'english/pronouncer.dart';
 import 'files/model_store.dart';
 import 'files/speech_model.dart';
@@ -11,13 +12,20 @@ import 'supertonic/supertonic_engine.dart';
 
 /// A preset voice of a model.
 class SpeechVoice {
-  const SpeechVoice(this.id, this.name);
+  const SpeechVoice(this.id, this.name, {this.description, this.accent});
 
   /// What the model calls it, such as `af_heart`. Stable, so apps save this.
   final String id;
 
-  /// What people see, such as "Heart, female".
+  /// What people see, such as "Heart, US female".
   final String name;
+
+  /// What it sounds like, in a sentence or two.
+  final String? description;
+
+  /// The accent its words are looked up in, for a model that reads sound
+  /// symbols.
+  final EnglishAccent? accent;
 }
 
 /// Mono audio, each sample between -1 and 1.
@@ -38,25 +46,30 @@ abstract class SpeechEngine {
   /// Opens [model] from the files [store] has downloaded.
   ///
   /// [threads] limits how many processor threads it uses; null leaves that
-  /// to the runtime. [pronouncer] is needed by the models that read sound
-  /// symbols ([SpeechModel.needsPronouncer]).
+  /// to the runtime. [pronouncers] is needed by the models that read sound
+  /// symbols ([SpeechModel.needsPronouncer]): one for each accent among the
+  /// voices that will be used.
   static Future<SpeechEngine> open(
     SpeechModel model,
     ModelStore store, {
-    EnglishPronouncer? pronouncer,
+    Map<EnglishAccent, EnglishPronouncer> pronouncers = const {},
     int? threads,
     NeuralRuntime runtime = const OnnxNeuralRuntime(),
   }) async {
     final directory = store.directoryOf(model);
     switch (model.kind) {
       case SpeechModelKind.kokoro:
-        if (pronouncer == null) {
-          throw ArgumentError.notNull('pronouncer');
+        if (pronouncers.isEmpty) {
+          throw ArgumentError.value(
+            pronouncers,
+            'pronouncers',
+            '${model.name} needs one',
+          );
         }
         return KokoroEngine.open(
           model,
           directory,
-          pronouncer: pronouncer,
+          pronouncers: pronouncers,
           runtime: runtime,
           threads: threads,
         );
@@ -79,9 +92,9 @@ abstract class SpeechEngine {
 
   SpeechModel get model;
 
-  /// Whether [text] fits in one run of the model. Longer text has to be cut
-  /// before [speak].
-  bool fits(String text);
+  /// Whether [text] fits in one run of the model when [voice] reads it.
+  /// Longer text has to be cut before [speak].
+  bool fits(String text, {required String voice});
 
   /// Whether the voice stops at an ellipsis. One that runs on is given the
   /// text up to it alone, so that there is a rest.

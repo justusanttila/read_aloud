@@ -112,9 +112,11 @@ void main() {
     final engine = await SpeechEngine.open(
       SpeechModel.kokoro,
       ModelStore(root),
-      pronouncer: const EnglishPronouncer(
-        EnglishDictionary({'cat': 'kˈæt'}, {}),
-      ),
+      pronouncers: const {
+        EnglishAccent.american: EnglishPronouncer(
+          EnglishDictionary({'cat': 'kˈæt'}, {}),
+        ),
+      },
       runtime: runtime,
     );
 
@@ -129,6 +131,11 @@ void main() {
     expect(runtime.held, 0, reason: 'everything is given back');
 
     expect(await engine.speak('Aldric!', voice: 'af_heart'), isNull);
+    // Only an American pronouncer was given.
+    await expectLater(
+      engine.speak('cat.', voice: 'bf_emma'),
+      throwsA(isA<StateError>()),
+    );
   });
 
   test('Supertonic refines noise of the right length in five steps', () async {

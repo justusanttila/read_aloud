@@ -9,10 +9,20 @@ sentence at a time, with where each sentence stands in the text.
 
 | Model | Download | Reads | Licence |
 | --- | --- | --- | --- |
-| Kokoro | 336 MB | Sound symbols, looked up in the dictionary | Apache 2.0 |
-| Kokoro, compressed | 103 MB | The same | Apache 2.0 |
+| Kokoro | 340 MB | Sound symbols, looked up in the dictionary | Apache 2.0 |
+| Kokoro, fp16 | 180 MB | The same | Apache 2.0 |
+| Kokoro, compressed | 107 MB | The same | Apache 2.0 |
 | Supertonic 3, 5 steps | 401 MB | Plain text | OpenRAIL-M |
 | Chatterbox Turbo, 4-bit | 726 MB | Plain text | MIT |
+
+Kokoro has 20 American and 8 British voices, each looked up in the dictionary
+of its own accent. Every voice has a `description` of what it sounds like.
+
+The fp16 version is the full one with its weights stored at half precision, as
+fast and hardly different to hear. The published half precision file goes
+silent in about one sentence in twelve when it is run as it is, so the
+calculation comes with this package (`tool/make_half_kokoro.py`) and only the
+weights are taken from the download.
 
 Compressed is a smaller download, not a faster voice: on the processors tried
 so far it was slower than the full one. An app that offers Supertonic has to
@@ -34,7 +44,7 @@ await store.download(SpeechModel.kokoro).drain<void>();
 final engine = await SpeechEngine.open(
   SpeechModel.kokoro,
   store,
-  pronouncer: await EnglishPronouncer.load(),
+  pronouncers: await EnglishPronouncer.loadAll(),
 );
 final sentences = SpeechReader(engine).read(text, voice: 'af_heart');
 await for (final sentence in sentences) {
@@ -90,6 +100,7 @@ The dictionary is [Misaki](https://github.com/hexgrad/misaki)'s, Apache 2.0
 (`assets/english/LICENSE-misaki.txt`); the lookup follows its rules.
 The guesser's network is the one Misaki falls back on,
 [graphemes_to_phonemes_en_us](https://huggingface.co/PeterReid/graphemes_to_phonemes_en_us)
+(and `_en_gb` for British)
 by Peter Reid, Apache 2.0, packed by `tool/pack_guesser.py`.
 Supertonic's text rules follow
 [its own example code](https://github.com/supertone-inc/supertonic), MIT.

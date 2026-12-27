@@ -1,3 +1,5 @@
+import 'accent.dart';
+
 /// One Japanese syllable in the usual Latin spelling: a consonant that may
 /// be doubled, a vowel, long or short, and an n that closes it. Japanese has
 /// no "si", "tu" or "ye", which tells most other words apart.
@@ -25,10 +27,16 @@ const _vowels = {
   'uu': 'u', 'ei': 'A', 'ee': 'A', 'o': 'O', 'oo': 'O', 'ou': 'O',
 };
 
+/// How the vowels that differ are written for a British voice.
+const _british = {'ɑ': 'ɑː', 'u': 'uː', 'O': 'Q'};
+
 /// How an English narrator would say a Japanese name such as "Shirogane",
 /// in Kokoro's symbols, or null when [word] isn't spelled like one from end
 /// to end. English spelling rules would make "shy-ro-gain" of it.
-String? pronounceRomaji(String word) {
+String? pronounceRomaji(
+  String word, {
+  EnglishAccent accent = EnglishAccent.american,
+}) {
   final text = word.toLowerCase();
   final syllables = <(String, String)>[];
   var at = 0;
@@ -59,7 +67,13 @@ String? pronounceRomaji(String word) {
   final result = StringBuffer();
   for (final (i, (start, rest)) in syllables.indexed) {
     final stress = i == strong ? 'ˈ' : (i == 0 && strong > 1 ? 'ˌ' : '');
-    result.write('$start$stress$rest');
+    var sound = rest;
+    if (accent == EnglishAccent.british) {
+      final vowel = rest[0];
+      final long = vowel == 'i' && i == strong ? 'iː' : _british[vowel];
+      sound = (long ?? vowel) + rest.substring(1);
+    }
+    result.write('$start$stress$sound');
   }
   return result.toString();
 }

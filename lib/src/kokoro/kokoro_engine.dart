@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import '../english/accent.dart';
 import '../english/pronouncer.dart';
 import '../files/speech_model.dart';
 import '../runtime/neural_runtime.dart';
@@ -20,7 +21,7 @@ class KokoroEngine implements SpeechEngine {
   KokoroEngine._(
     this.model,
     this._directory,
-    this._pronouncer,
+    this._pronouncers,
     this._runtime,
     this._network,
   );
@@ -28,13 +29,13 @@ class KokoroEngine implements SpeechEngine {
   static Future<KokoroEngine> open(
     SpeechModel model,
     Directory directory, {
-    required EnglishPronouncer pronouncer,
+    required Map<EnglishAccent, EnglishPronouncer> pronouncers,
     required NeuralRuntime runtime,
     int? threads,
   }) async => KokoroEngine._(
     model,
     directory,
-    pronouncer,
+    pronouncers,
     runtime,
     await runtime.open(
       p.join(directory.path, model.mainFile),
@@ -45,7 +46,7 @@ class KokoroEngine implements SpeechEngine {
   @override
   final SpeechModel model;
   final Directory _directory;
-  final EnglishPronouncer _pronouncer;
+  final Map<EnglishAccent, EnglishPronouncer> _pronouncers;
   final NeuralRuntime _runtime;
   final NeuralModel _network;
   final _voices = <String, Float32List>{};
@@ -54,8 +55,17 @@ class KokoroEngine implements SpeechEngine {
   bool get stopsAtEllipsis => false;
 
   @override
-  bool fits(String text) =>
-      _pronouncer.pronounce(text).symbols.runes.length <= kokoroMaxSymbols;
+  bool fits(String text, {required String voice}) =>
+      _symbols(text, voice).runes.length <= kokoroMaxSymbols;
+
+  String _symbols(String text, String voice) {
+    final accent = model.voices.firstWhere((v) => v.id == voice).accent;
+    final pronouncer = _pronouncers[accent];
+    if (pronouncer == null) {
+      throw StateError('There is no pronouncer for the accent of $voice.');
+    }
+    return pronouncer.pronounce(text).symbols;
+  }
 
   @override
   Future<SpeechAudio?> speak(
@@ -64,7 +74,7 @@ class KokoroEngine implements SpeechEngine {
     double speed = 1,
     int? steps,
   }) async {
-    final symbols = _pronouncer.pronounce(text).symbols;
+    final symbols = _symbols(text, voice);
     if (!symbols.contains(RegExp(r'\p{L}', unicode: true))) return null;
     final tokens = kokoroTokens(symbols);
     if (tokens.length > kokoroMaxSymbols) {

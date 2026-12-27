@@ -15,8 +15,12 @@ void main() {
       'The rain had stopped by the time they reached the gate. '
       '"You\'re late," she said, without looking up from her book.';
 
-  for (final model in SpeechModel.all) {
-    testWidgets('${model.name} reads aloud', (tester) async {
+  final reads = [
+    for (final model in SpeechModel.all) (model, model.voices.first.id),
+    (SpeechModel.kokoroHalf, 'bf_emma'),
+  ];
+  for (final (model, voice) in reads) {
+    testWidgets('${model.name} reads aloud as $voice', (tester) async {
       await tester.runAsync(() async {
         final support = await getApplicationSupportDirectory();
         final store = ModelStore(Directory(p.join(support.path, 'voices')));
@@ -26,12 +30,12 @@ void main() {
         final engine = await SpeechEngine.open(
           model,
           store,
-          pronouncer: await EnglishPronouncer.load(),
+          pronouncers: await EnglishPronouncer.loadAll(),
         );
         addTearDown(engine.close);
         final sentences = await SpeechReader(
           engine,
-        ).read(text, voice: model.voices.first.id).toList();
+        ).read(text, voice: voice).toList();
 
         expect(sentences, hasLength(2));
         for (final sentence in sentences) {
@@ -53,7 +57,7 @@ void main() {
         if (folder != null) {
           for (final (i, sentence) in sentences.indexed) {
             await File(
-              p.join(folder, '${model.id}-$i.wav'),
+              p.join(folder, '${model.id}-$voice-$i.wav'),
             ).writeAsBytes(wavBytes(sentence.audio));
           }
         }

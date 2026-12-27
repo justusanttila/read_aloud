@@ -13,9 +13,9 @@ import 'story_field.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final support = await getApplicationSupportDirectory();
-  final pronouncer = await EnglishPronouncer.load();
+  final pronouncers = await EnglishPronouncer.loadAll();
   final store = ModelStore(Directory(p.join(support.path, 'voices')));
-  runApp(ComparisonApp(comparison: Comparison(store, pronouncer)));
+  runApp(ComparisonApp(comparison: Comparison(store, pronouncers)));
 }
 
 class ComparisonApp extends StatelessWidget {
@@ -64,6 +64,7 @@ class _ComparisonPageState extends State<ComparisonPage> {
   }
 
   void _follow() {
+    _story.pronouncer = widget.comparison.pronouncer;
     final spoken = widget.comparison.spoken;
     _story.spoken = spoken == null ? null : (spoken.start, spoken.end);
   }

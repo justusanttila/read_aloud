@@ -4,12 +4,21 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 
+import 'accent.dart';
 import 'romaji.dart';
 
 // The numbers the network knows letters and sounds by are their places here.
 // The first four are a filler, the start, the end and an unknown letter.
-const _letters = '____AIOWYbdfhijklmnpstuvwz\'-.BCDEFGHJKLMNPQRSTUVXZacegoqrxy';
-const _sounds = '____AIOWYbdfhijklmnpstuvwzæðŋɑɔəɛɜɡɪɹɾʃʊʌʒʔʤʧˈˌθᵊᵻ';
+const _letters = {
+  EnglishAccent.american:
+      '____AIOWYbdfhijklmnpstuvwz\'-.BCDEFGHJKLMNPQRSTUVXZacegoqrxy',
+  EnglishAccent.british:
+      '____AIQWYabdfhijklmnpstuvwz\'-.BCDEFGHJKLMNOPRSTUVXZcegoqrxy',
+};
+const _sounds = {
+  EnglishAccent.american: '____AIOWYbdfhijklmnpstuvwzæðŋɑɔəɛɜɡɪɹɾʃʊʌʒʔʤʧˈˌθᵊᵻ',
+  EnglishAccent.british: '____AIQWYabdfhijklmnpstuvwzðŋɑɒɔəɛɜɡɪɹʃʊʌʒʤʧˈˌːθᵊ',
+};
 const _start = 1;
 const _stop = 2;
 
@@ -28,21 +37,27 @@ const _longestWord = 60;
 /// Misaki's dictionary, the one Misaki itself falls back on. The answer is a
 /// guess: it is always something sayable, not always right.
 class WordGuesser {
-  WordGuesser._(this._network);
+  WordGuesser._(this._network, this._accent);
 
   final _Network _network;
+  final EnglishAccent _accent;
   final _guesses = <String, String?>{};
 
   /// Reads the network that comes with the package.
-  static Future<WordGuesser> load({AssetBundle? bundle}) async {
+  static Future<WordGuesser> load({
+    EnglishAccent accent = EnglishAccent.american,
+    AssetBundle? bundle,
+  }) async {
     final data = await (bundle ?? rootBundle).load(
-      'packages/local_speech/assets/english/us_guesser.bin.gz',
+      'packages/local_speech/assets/english/${accent.asset}_guesser.bin.gz',
     );
-    return WordGuesser.decode(data.buffer.asUint8List());
+    return WordGuesser.decode(data.buffer.asUint8List(), accent: accent);
   }
 
-  factory WordGuesser.decode(List<int> packed) =>
-      WordGuesser._(_Network(_Weights(gzip.decode(packed))));
+  factory WordGuesser.decode(
+    List<int> packed, {
+    EnglishAccent accent = EnglishAccent.american,
+  }) => WordGuesser._(_Network(_Weights(gzip.decode(packed))), accent);
 
   /// The sound of [word] in Misaki's symbols, or null when it isn't written
   /// in the letters of English.
@@ -50,18 +65,19 @@ class WordGuesser {
 
   String? _guess(String word) {
     if (word.isEmpty || word.length > _longestWord) return null;
-    final romaji = pronounceRomaji(word);
+    final romaji = pronounceRomaji(word, accent: _accent);
     if (romaji != null) return romaji;
     final letters = <int>[];
     for (final letter in word.split('')) {
-      final number = _letters.indexOf(letter);
+      final number = _letters[_accent]!.indexOf(letter);
       if (number < 4) return null;
       letters.add(number);
     }
+    final symbols = _sounds[_accent]!;
     final sounds = _network.read([_start, ...letters, _stop]);
     final result = [
       for (final sound in sounds)
-        if (sound >= 4 && sound < _sounds.length) _sounds[sound],
+        if (sound >= 4 && sound < symbols.length) symbols[sound],
     ].join();
     return result.isEmpty ? null : result;
   }

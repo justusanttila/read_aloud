@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import 'speech_model.dart';
@@ -31,10 +32,13 @@ const _retries = [
 /// Keeps the models' files in [root]: downloads them once, checks them, and
 /// deletes them when they are no longer wanted.
 class ModelStore {
-  ModelStore(this.root, {HttpClient Function()? httpClient})
+  ModelStore(this.root, {HttpClient Function()? httpClient, this.bundle})
     : _httpClient = httpClient ?? HttpClient.new;
 
   final Directory root;
+
+  /// Where the files that come with the package are, if not in the app's own.
+  final AssetBundle? bundle;
   final HttpClient Function() _httpClient;
   final _running = <String, HttpClient>{};
 
@@ -46,19 +50,29 @@ class ModelStore {
 
   /// Whether every file of [model] is there. A file only gets its name once
   /// it has been checked, so the size is enough to look at here.
-  Future<bool> isDownloaded(SpeechModel model) async {
-    for (final file in model.files) {
-      if (!await _isThere(model, file)) return false;
-    }
-    return true;
-  }
+  Future<bool> isDownloaded(SpeechModel model) async =>
+      (await _missing(model)).isEmpty;
+
+  /// How much of [model] is still to be downloaded: less than all of it when
+  /// another model has brought some of its files, or a new version of the
+  /// package added a few.
+  Future<int> bytesMissing(SpeechModel model) async =>
+      _bytes(await _missing(model));
+
+  static int _bytes(List<ModelFile> files) =>
+      files.fold(0, (sum, file) => sum + file.bytes);
+
+  Future<List<ModelFile>> _missing(SpeechModel model) async => [
+    for (final file in model.files)
+      if (!await _isThere(model, file)) file,
+  ];
 
   Future<bool> _isThere(SpeechModel model, ModelFile file) async {
     final stat = await _file(model, file).stat();
     return stat.type == FileSystemEntityType.file && stat.size == file.bytes;
   }
 
-  /// Downloads what [model] still lacks and reports how far it has come. A
+  /// Downloads what [model] still lacks and reports how much of that is done. A
   /// file that was cut short goes on from where it stopped.
   Stream<DownloadProgress> download(SpeechModel model) async* {
     if (_running.containsKey(model.directory)) {
@@ -66,16 +80,18 @@ class ModelStore {
     }
     final client = _running[model.directory] = _httpClient();
     try {
-      final missing = <ModelFile>[];
-      for (final file in model.files) {
-        if (!await _isThere(model, file)) missing.add(file);
-      }
-      var done =
-          model.bytes - missing.fold<int>(0, (sum, file) => sum + file.bytes);
-      yield DownloadProgress(done, model.bytes);
+      final missing = await _missing(model);
+      final total = _bytes(missing);
+      var done = 0;
+      yield DownloadProgress(done, total);
       for (final file in missing) {
+        if (file.asset != null) {
+          await _unpack(model, file);
+          yield DownloadProgress(done += file.bytes, total);
+          continue;
+        }
         await for (final received in _downloadFile(client, model, file)) {
-          yield DownloadProgress(done + received, model.bytes);
+          yield DownloadProgress(done + received, total);
         }
         done += file.bytes;
       }
@@ -136,6 +152,21 @@ class ModelStore {
         throw const HttpException('The connection was lost');
       }
     }
+    await _accept(file, part, target);
+  }
+
+  /// Puts a file that comes with the package where the model looks for it.
+  Future<void> _unpack(SpeechModel model, ModelFile file) async {
+    final target = _file(model, file);
+    final part = File('${target.path}.part');
+    await part.parent.create(recursive: true);
+    final packed = await (bundle ?? rootBundle).load(file.asset!);
+    await part.writeAsBytes(gzip.decode(Uint8List.sublistView(packed)));
+    await _accept(file, part, target);
+  }
+
+  /// Gives [part] its real name if it is what [file] should be.
+  Future<void> _accept(ModelFile file, File part, File target) async {
     final digest = await sha256.bind(part.openRead()).first;
     if (digest.toString() != file.sha256) {
       await part.delete();

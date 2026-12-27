@@ -5,6 +5,7 @@
 /// audio back one sentence at a time.
 library;
 
+export 'src/english/accent.dart';
 export 'src/english/dictionary.dart' show EnglishDictionary;
 export 'src/english/pronouncer.dart'
     show

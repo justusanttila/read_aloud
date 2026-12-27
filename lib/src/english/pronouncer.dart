@@ -1,5 +1,6 @@
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
+import 'accent.dart';
 import 'dictionary.dart';
 import 'word_guesser.dart';
 
@@ -76,7 +77,14 @@ const _symbolWords = {'%': 'percent', '&': 'and', '+': 'plus', '@': 'at'};
 
 /// A word cut off by an apostrophe, and how it sounds after a name the
 /// dictionary has, as in "Tokyo'll".
-const _endings = {"'ll": 'əl', "'ve": 'əv', "'re": 'əɹ', "'d": 'd', "'m": 'm'};
+const _endings = {
+  EnglishAccent.american: {
+    "'ll": 'əl', "'ve": 'əv', "'re": 'əɹ', "'d": 'd', "'m": 'm', //
+  },
+  EnglishAccent.british: {
+    "'ll": 'əl', "'ve": 'əv', "'re": 'ə', "'d": 'd', "'m": 'm', //
+  },
+};
 
 final _token = RegExp(
   r"(?<word>[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*)"
@@ -104,16 +112,36 @@ final _doubled = RegExp(r'([bcdgklmnprstvxz])\1ing$|cking$');
 /// it can't find are guessed, or left out without a [guesser]; it reports
 /// both.
 class EnglishPronouncer {
-  const EnglishPronouncer(this.dictionary, {this.guesser});
+  const EnglishPronouncer(
+    this.dictionary, {
+    this.guesser,
+    this.accent = EnglishAccent.american,
+  });
 
   /// Reads the dictionary and the guesser that come with the package.
-  static Future<EnglishPronouncer> load() async => EnglishPronouncer(
-    await EnglishDictionary.load(),
-    guesser: await WordGuesser.load(),
+  static Future<EnglishPronouncer> load({
+    EnglishAccent accent = EnglishAccent.american,
+  }) async => EnglishPronouncer(
+    await EnglishDictionary.load(accent: accent),
+    guesser: await WordGuesser.load(accent: accent),
+    accent: accent,
   );
 
+  /// One for every accent, for a model whose voices have both.
+  static Future<Map<EnglishAccent, EnglishPronouncer>> loadAll() async => {
+    for (final accent in EnglishAccent.values)
+      accent: await load(accent: accent),
+  };
+
+  /// The dictionary and the guesser have to be of the same accent.
+  final EnglishAccent accent;
   final EnglishDictionary dictionary;
   final WordGuesser? guesser;
+
+  bool get _british => accent == EnglishAccent.british;
+
+  /// The vowel of the endings in "boxes" and "waited".
+  String get _weak => _british ? 'ɪ' : 'ᵻ';
 
   Pronunciation pronounce(String text) {
     final pieces = _pieces(text);
@@ -218,17 +246,17 @@ class EnglishPronouncer {
       .replaceAllMapped(_joined, (match) => _plain[match[0]]!);
 
   /// [sound] with what follows the apostrophe, as in "Aldric's".
-  static String _withEnding(String sound, String ending) =>
+  String _withEnding(String sound, String ending) =>
       switch (ending.toLowerCase()) {
         '' => sound,
         "'s" => _plural(sound),
-        final other => '$sound${_endings[other]}',
+        final other => '$sound${_endings[accent]![other]}',
       };
 
-  static String _plural(String sound) {
+  String _plural(String sound) {
     final last = sound[sound.length - 1];
     if ('ptkfθ'.contains(last)) return '${sound}s';
-    if ('szʃʒʧʤ'.contains(last)) return '$soundᵻz';
+    if ('szʃʒʧʤ'.contains(last)) return '$sound${_weak}z';
     return '${sound}z';
   }
 
@@ -328,7 +356,8 @@ class EnglishPronouncer {
     final at = word.lastIndexOf("'");
     if (at <= 0) return word;
     final ending = word.substring(at).toLowerCase();
-    return ending == "'s" || _endings.containsKey(ending)
+    return ending == "'s" ||
+            _endings[EnglishAccent.american]!.containsKey(ending)
         ? word.substring(0, at)
         : word;
   }
@@ -339,7 +368,8 @@ class EnglishPronouncer {
     if (sound != null) return sound;
     final ending = _withoutEnding(word);
     if (ending != word) {
-      final tail = _endings[word.substring(ending.length).toLowerCase()];
+      final tail =
+          _endings[accent]![word.substring(ending.length).toLowerCase()];
       final head = tail == null ? null : _plainWord(ending, next);
       if (head != null) return '$head$tail';
     }
@@ -362,7 +392,7 @@ class EnglishPronouncer {
       },
       'in' || 'In' => next.vowel == null ? 'ˈɪn' : 'ɪn',
       'the' || 'The' || 'THE' => next.vowel == true ? 'ði' : 'ðə',
-      'used' || 'Used' when next.isTo => 'jˈust',
+      'used' || 'Used' when next.isTo => _british ? 'jˈuːst' : 'jˈust',
       'St' || 'St.' => _lookup('saint', null, next),
       'vs' || 'vs.' => _lookup('versus', null, next),
       _ => null,
@@ -477,11 +507,11 @@ class EnglishPronouncer {
     if (sound == null || sound.isEmpty) return null;
     final last = sound[sound.length - 1];
     if ('pkfθʃsʧ'.contains(last)) return '${sound}t';
-    if (last == 'd') return '$soundᵻd';
+    if (last == 'd') return '$sound${_weak}d';
     if (last != 't') return '${sound}d';
     return _flaps(sound)
         ? '${sound.substring(0, sound.length - 1)}ɾᵻd'
-        : '$soundᵻd';
+        : '$sound${_weak}d';
   }
 
   String? _withIng(String word, double? stress, _Next next) {
@@ -501,13 +531,21 @@ class EnglishPronouncer {
     }
     final sound = _lookup(stem, stress, next);
     if (sound == null || sound.isEmpty) return null;
+    // The r that "wander" ends in is heard only in "wandering".
+    if (_british &&
+        word.endsWith('ring') &&
+        'əː'.contains(sound[sound.length - 1])) {
+      return '$soundɹɪŋ';
+    }
     return _flaps(sound)
         ? '${sound.substring(0, sound.length - 1)}ɾɪŋ'
         : '$soundɪŋ';
   }
 
-  /// Whether the t it ends in turns soft before a vowel, as in "waiting".
-  static bool _flaps(String sound) =>
+  /// Whether the t it ends in turns soft before a vowel, as in an American
+  /// "waiting".
+  bool _flaps(String sound) =>
+      !_british &&
       sound.length > 1 &&
       sound.endsWith('t') &&
       _flapsAfter.contains(sound[sound.length - 2]);

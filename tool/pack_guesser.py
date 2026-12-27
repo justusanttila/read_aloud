@@ -1,7 +1,10 @@
-"""Packs the guesser's weights for assets/english/us_guesser.bin.gz.
+"""Packs the guesser's weights for assets/english/, one file for each accent.
 
     curl -LO https://huggingface.co/PeterReid/graphemes_to_phonemes_en_us/resolve/a5631b285d18d59483c32c0c3379cb9fac924f4b/model.safetensors
-    python3 tool/pack_guesser.py model.safetensors
+    python3 tool/pack_guesser.py model.safetensors us_guesser
+
+    curl -LO https://huggingface.co/PeterReid/graphemes_to_phonemes_en_gb/resolve/d8357d5067fa26a5c34134d6bbcf4bbf000c0ac8/model.safetensors
+    python3 tool/pack_guesser.py model.safetensors gb_guesser
 
 Every weight becomes a half precision number, one array after the other in
 the order lib/src/english/word_guesser.dart reads them.
@@ -47,6 +50,6 @@ assert set(header) - set(ORDER) == {"final_logits_bias"}
 assert not read("final_logits_bias").any()
 
 packed = b"".join(read(name).astype("<f2").tobytes() for name in ORDER)
-with open("assets/english/us_guesser.bin.gz", "wb") as file:
+with open(f"assets/english/{sys.argv[2]}.bin.gz", "wb") as file:
     gzip.GzipFile("", "wb", 9, file, mtime=0).write(packed)
 print(len(packed), "bytes before compression")

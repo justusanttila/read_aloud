@@ -4,8 +4,10 @@ import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 
-/// How US English words are pronounced, from Misaki: about 180,000 words in
-/// two lists, one checked by hand and one that isn't.
+import 'accent.dart';
+
+/// How English words are pronounced in one accent, from Misaki: about 180,000
+/// words in two lists, one checked by hand and one that isn't.
 class EnglishDictionary {
   /// Values are the sound symbols, or a map of them by part of speech for
   /// words like "read" that sound different in different sentences.
@@ -15,12 +17,15 @@ class EnglishDictionary {
   final Map<String, Object?> _silver;
 
   /// Reads the dictionary that comes with the package, off the UI thread.
-  static Future<EnglishDictionary> load({AssetBundle? bundle}) async {
+  static Future<EnglishDictionary> load({
+    EnglishAccent accent = EnglishAccent.american,
+    AssetBundle? bundle,
+  }) async {
     final assets = bundle ?? rootBundle;
     final files = [
-      for (final name in ['us_gold', 'us_silver'])
+      for (final name in ['gold', 'silver'])
         (await assets.load(
-          'packages/local_speech/assets/english/$name.json.gz',
+          'packages/local_speech/assets/english/${accent.asset}_$name.json.gz',
         )).buffer.asUint8List(),
     ];
     return Isolate.run(() => EnglishDictionary.decode(files[0], files[1]));

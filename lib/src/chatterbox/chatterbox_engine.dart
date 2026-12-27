@@ -101,7 +101,8 @@ class ChatterboxEngine implements SpeechEngine {
   bool get stopsAtEllipsis => false;
 
   @override
-  bool fits(String text) => text.length <= _maxCharacters;
+  bool fits(String text, {required String voice}) =>
+      text.length <= _maxCharacters;
 
   @override
   Future<SpeechAudio?> speak(

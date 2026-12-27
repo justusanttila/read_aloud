@@ -17,7 +17,7 @@ void main() {
 
   final reads = [
     for (final model in SpeechModel.all) (model, model.voices.first.id),
-    (SpeechModel.kokoroHalf, 'bf_emma'),
+    (SpeechModel.kokoro, 'bf_emma'),
   ];
   for (final (model, voice) in reads) {
     testWidgets('${model.name} reads aloud as $voice', (tester) async {

@@ -60,7 +60,7 @@ class SpeechReader {
       for (final piece in pieces) {
         final watch = Stopwatch()..start();
         final audio = await engine.speak(
-          piece.of(text),
+          withoutStackedQuotes(piece.of(text)),
           voice: voice,
           speed: speed,
           steps: steps,

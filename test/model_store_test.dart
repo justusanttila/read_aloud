@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_speech/local_speech.dart';
 import 'package:path/path.dart' as p;
@@ -22,14 +21,6 @@ class _Redirecting implements HttpClient {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-/// The package's assets as they are in the repository.
-class _OwnAssets extends CachingAssetBundle {
-  @override
-  Future<ByteData> load(String key) async => ByteData.sublistView(
-    await File(key.replaceFirst('packages/local_speech/', '')).readAsBytes(),
-  );
 }
 
 void main() {
@@ -114,23 +105,6 @@ void main() {
       throwsA(isA<DownloadCancelled>()),
     );
     expect(await file('LICENSE.part').length(), 100);
-  });
-
-  test('what comes with the package is unpacked, not downloaded', () async {
-    const half = SpeechModel.kokoroHalf;
-    final bundled = half.files.singleWhere((file) => file.asset != null);
-    for (final file in half.files) {
-      if (file == bundled) continue;
-      final open = await (await File(
-        p.join(root.path, half.directory, file.path),
-      ).create(recursive: true)).open(mode: FileMode.write);
-      await open.truncate(file.bytes);
-      await open.close();
-    }
-    store = ModelStore(root, bundle: _OwnAssets());
-    expect(await store.bytesMissing(half), bundled.bytes);
-    await store.download(half).drain<void>();
-    expect(await store.isDownloaded(half), isTrue);
   });
 
   test('deleting one Kokoro keeps the voices the other still uses', () async {

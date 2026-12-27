@@ -137,7 +137,7 @@ packages:
     source: hosted
     version: "1.10.0"
   flutter_soloud:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: flutter_soloud
       sha256: "8ba769d6f837b84b764d76f95d38a78f9c2557dfd2e5591d3fc818b031582507"

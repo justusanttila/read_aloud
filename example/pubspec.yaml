@@ -1,7 +1,7 @@
 name: local_speech_example
 description: Compares the voices of local_speech side by side.
 publish_to: 'none'
-version: 1.2.0+3
+version: 1.3.0+4
 
 environment:
   sdk: ^3.12.1
@@ -9,8 +9,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  # Plays the audio.
-  flutter_soloud: ^5.6.1
   local_speech:
     path: ..
   # Material widgets, which Flutter 3.50 moved out of the SDK.
@@ -24,6 +22,13 @@ dev_dependencies:
     sdk: flutter
   integration_test:
     sdk: flutter
+
+# The voice is plain samples, so the player needs no Ogg, Opus or FLAC. The
+# build then downloads and links less.
+hooks:
+  user_defines:
+    flutter_soloud:
+      no_xiph_libs: true
 
 flutter:
   uses-material-design: true

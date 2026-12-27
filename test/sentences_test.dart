@@ -87,4 +87,28 @@ void main() {
       expect(piece.length, lessThanOrEqualTo(160));
     }
   });
+
+  test('stacked quotes around what several people say count as one', () {
+    expect(withoutStackedQuotes('"""Yes, Captain!"""'), '"Yes, Captain!"');
+    expect(withoutStackedQuotes('"" "Yes!" ""'), '"Yes!"');
+    expect(
+      withoutStackedQuotes('“ “ “Yes!” ” ” they said.'),
+      '“Yes!” they said.',
+    );
+    expect(withoutStackedQuotes('He sat. """Yes!"""'), 'He sat. "Yes!"');
+    expect(withoutStackedQuotes('『「Yes!」』'), '「Yes!」');
+  });
+
+  test('two speakers after one another keep their own quotes', () {
+    expect(withoutStackedQuotes('"Yes!" "No!"'), '"Yes!" "No!"');
+    expect(withoutStackedQuotes('“Yes!”” ““No!”'), '“Yes!” “No!”');
+  });
+
+  test('stacked quotes that stand apart stay with what they close', () {
+    const text = 'He turned. "" "We are ready!" "" Nobody moved.';
+    expect(
+      [for (final sentence in splitSentences(text)) sentence.of(text)],
+      ['He turned.', '"" "We are ready!" ""', 'Nobody moved.'],
+    );
+  });
 }

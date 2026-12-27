@@ -12,13 +12,7 @@ class ModelFile {
     this.sha256, {
     String? remotePath,
     this.source,
-  }) : remotePath = remotePath ?? path,
-       asset = null;
-
-  /// A file that comes with the package, compressed, and is only unpacked.
-  const ModelFile.bundled(this.path, this.bytes, this.sha256, this.asset)
-    : remotePath = path,
-      source = null;
+  }) : remotePath = remotePath ?? path;
 
   /// Where it is kept, under the model's directory.
   final String path;
@@ -28,9 +22,6 @@ class ModelFile {
 
   /// The address it is downloaded from, where that isn't its model's.
   final String? source;
-
-  /// Where it is among the package's assets, if it isn't downloaded.
-  final String? asset;
 
   final int bytes;
   final String sha256;
@@ -86,13 +77,7 @@ class SpeechModel {
   /// Whether it reads sound symbols rather than plain text.
   bool get needsPronouncer => kind == SpeechModelKind.kokoro;
 
-  static const all = [
-    kokoro,
-    kokoroHalf,
-    kokoroCompressed,
-    supertonic3,
-    chatterboxTurbo,
-  ];
+  static const all = [kokoro, kokoroCompressed, supertonic3, chatterboxTurbo];
 
   static const kokoro = SpeechModel._(
     id: 'kokoro',
@@ -110,38 +95,6 @@ class SpeechModel {
         325532232,
         '8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb',
         remotePath: 'onnx/model.onnx',
-      ),
-      ..._kokoroVoiceFiles,
-    ],
-  );
-
-  /// The full model with its weights stored at half precision: half the
-  /// download, the same speed, and hardly a difference to hear. The published
-  /// half precision file goes silent now and then when it is run as it is, so
-  /// it only gives the weights here and the calculation comes with the
-  /// package (tool/make_half_kokoro.py).
-  static const kokoroHalf = SpeechModel._(
-    id: 'kokoro-fp16',
-    name: 'Kokoro, fp16',
-    kind: SpeechModelKind.kokoro,
-    directory: 'kokoro',
-    mainFile: 'model_fp16_graph.onnx',
-    source: _kokoroSource,
-    licence: 'Apache 2.0',
-    licenceUrl: 'https://huggingface.co/hexgrad/Kokoro-82M',
-    voices: _kokoroVoices,
-    files: [
-      ModelFile(
-        'model_fp16.onnx',
-        163234740,
-        'ba4527a874b42b21e35f468c10d326fdff3c7fc8cac1f85e9eb6c0dfc35c334a',
-        remotePath: 'onnx/model_fp16.onnx',
-      ),
-      ModelFile.bundled(
-        'model_fp16_graph.onnx',
-        1264054,
-        'df1b0252a54a2a35f13ab7073583ab1dd8bfebba8e0784896344927a3c1fa6ef',
-        'packages/local_speech/assets/kokoro/model_fp16_graph.onnx.gz',
       ),
       ..._kokoroVoiceFiles,
     ],

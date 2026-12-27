@@ -4,8 +4,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:local_speech/local_speech.dart';
 
-import 'sentence_player.dart';
-
 /// Read once before the first measured sentence, so loading the model
 /// doesn't count against its speed.
 const _throwaway = 'The model is ready to read.';
@@ -50,8 +48,8 @@ class Side {
 
 /// What the window shows: two [sides] reading the same text.
 class Comparison extends ChangeNotifier {
-  Comparison(this.store, this.pronouncers, {SentencePlayer? player})
-    : _player = player ?? SentencePlayer() {
+  Comparison(this.store, this.pronouncers, {SpeechPlayer? player})
+    : _player = player ?? SpeechPlayer() {
     unawaited(_lookForModels());
   }
 
@@ -68,7 +66,7 @@ class Comparison extends ChangeNotifier {
     return pronouncers[voices.firstOrNull?.accent ?? EnglishAccent.american]!;
   }
 
-  final SentencePlayer _player;
+  final SpeechPlayer _player;
 
   final sides = [
     Side('A', SpeechModel.kokoro),

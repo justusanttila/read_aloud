@@ -21,4 +21,5 @@ export 'src/files/model_store.dart'
 export 'src/files/speech_model.dart';
 export 'src/reader.dart';
 export 'src/speech_engine.dart';
+export 'src/speech_player.dart';
 export 'src/wav.dart' show wavBytes;

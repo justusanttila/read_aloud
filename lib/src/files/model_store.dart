@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import 'speech_model.dart';
@@ -32,13 +31,10 @@ const _retries = [
 /// Keeps the models' files in [root]: downloads them once, checks them, and
 /// deletes them when they are no longer wanted.
 class ModelStore {
-  ModelStore(this.root, {HttpClient Function()? httpClient, this.bundle})
+  ModelStore(this.root, {HttpClient Function()? httpClient})
     : _httpClient = httpClient ?? HttpClient.new;
 
   final Directory root;
-
-  /// Where the files that come with the package are, if not in the app's own.
-  final AssetBundle? bundle;
   final HttpClient Function() _httpClient;
   final _running = <String, HttpClient>{};
 
@@ -85,11 +81,6 @@ class ModelStore {
       var done = 0;
       yield DownloadProgress(done, total);
       for (final file in missing) {
-        if (file.asset != null) {
-          await _unpack(model, file);
-          yield DownloadProgress(done += file.bytes, total);
-          continue;
-        }
         await for (final received in _downloadFile(client, model, file)) {
           yield DownloadProgress(done + received, total);
         }
@@ -152,21 +143,6 @@ class ModelStore {
         throw const HttpException('The connection was lost');
       }
     }
-    await _accept(file, part, target);
-  }
-
-  /// Puts a file that comes with the package where the model looks for it.
-  Future<void> _unpack(SpeechModel model, ModelFile file) async {
-    final target = _file(model, file);
-    final part = File('${target.path}.part');
-    await part.parent.create(recursive: true);
-    final packed = await (bundle ?? rootBundle).load(file.asset!);
-    await part.writeAsBytes(gzip.decode(Uint8List.sublistView(packed)));
-    await _accept(file, part, target);
-  }
-
-  /// Gives [part] its real name if it is what [file] should be.
-  Future<void> _accept(ModelFile file, File part, File target) async {
     final digest = await sha256.bind(part.openRead()).first;
     if (digest.toString() != file.sha256) {
       await part.delete();

@@ -10,19 +10,12 @@ sentence at a time, with where each sentence stands in the text.
 | Model | Download | Reads | Licence |
 | --- | --- | --- | --- |
 | Kokoro | 340 MB | Sound symbols, looked up in the dictionary | Apache 2.0 |
-| Kokoro, fp16 | 180 MB | The same | Apache 2.0 |
 | Kokoro, compressed | 107 MB | The same | Apache 2.0 |
 | Supertonic 3, 5 steps | 401 MB | Plain text | OpenRAIL-M |
 | Chatterbox Turbo, 4-bit | 726 MB | Plain text | MIT |
 
 Kokoro has 20 American and 8 British voices, each looked up in the dictionary
 of its own accent. Every voice has a `description` of what it sounds like.
-
-The fp16 version is the full one with its weights stored at half precision, as
-fast and hardly different to hear. The published half precision file goes
-silent in about one sentence in twelve when it is run as it is, so the
-calculation comes with this package (`tool/make_half_kokoro.py`) and only the
-weights are taken from the download.
 
 Compressed is a smaller download, not a faster voice: on the processors tried
 so far it was slower than the full one. An app that offers Supertonic has to
@@ -62,7 +55,10 @@ them all longer or shorter.
 Supertonic refines its sound in steps, 5 unless `read` is given another number
 of `steps`: more take longer and sound cleaner. Kokoro has none.
 
-Playing the audio is the app's part; `wavBytes` makes a WAV file of it.
+`SpeechPlayer` plays the sentences without gaps while the next ones are made,
+and says which one the voice is at. `wavBytes` makes a WAV file instead. The
+player needs no codecs, so an app that plays nothing else with flutter_soloud
+can leave them out of its build, as `example/pubspec.yaml` does.
 
 ## Comparison app
 

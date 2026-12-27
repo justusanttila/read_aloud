@@ -14,6 +14,8 @@ dependencies:
   # Runs the voice models. Only lib/src/runtime/onnx_runtime.dart names it,
   # so another plugin can take its place.
   flutter_onnxruntime: ^1.10.0
+  # Plays the audio, as one sound that goes on while more is made.
+  flutter_soloud: ^5.6.1
   path: ^1.9.0
   # Splits accented letters for Supertonic, which reads base letters and
   # accents apart.
@@ -33,4 +35,3 @@ flutter:
     - assets/english/gb_silver.json.gz
     - assets/english/gb_guesser.bin.gz
     - assets/english/LICENSE-misaki.txt
-    - assets/kokoro/model_fp16_graph.onnx.gz

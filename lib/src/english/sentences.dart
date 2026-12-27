@@ -15,8 +15,14 @@ class TextSentence {
 }
 
 // The end marks, with any quotes and brackets that close after them, up to
-// the white space that follows.
-final _end = RegExp('[.!?…。！？]+[”"’\'»)\\]」』]*(?=\\s)');
+// the white space that follows. Stacked quotes may stand apart, as in !" "",
+// but only after a quote that closes: others open what comes next.
+final _end = RegExp(
+  '[.!?…。！？]+'
+  '(?:[”"’\'»)\\]」』]*[”"」』](?:[^\\S\\r\\n]+[”"」』]+(?=\\s|\$))+'
+  '|[”"’\'»)\\]」』]*)'
+  '(?=\\s|\$)',
+);
 final _lastWord = RegExp(r'[\p{L}\p{M}.]+$', unicode: true);
 final _lowercase = RegExp(r'^\p{Ll}', unicode: true);
 
@@ -77,6 +83,24 @@ bool _endsSentence(String paragraph, Match end) {
   if (_mayEnd.contains(lower)) return !next.startsWith(RegExp('[0-9]'));
   return !_abbreviations.contains(lower);
 }
+
+final _quotes = RegExp('[“”"«»「」『』](?:[^\\S\\r\\n]*[“”"«»「」『』])+');
+
+/// [text] with a stack of quotes made into one. Novels put """these""" around
+/// what several people say at once, sometimes with spaces between, and the
+/// voices stumble over them. Between two speakers one closes and one opens.
+String withoutStackedQuotes(String text) =>
+    text.replaceAllMapped(_quotes, (match) {
+      final stack = match[0]!;
+      bool isText(int at) =>
+          at >= 0 && at < text.length && text[at].trim().isNotEmpty;
+      final after = isText(match.end);
+      if (!after) return stack[0];
+      final last = stack[stack.length - 1];
+      return isText(match.start - 1) && stack.contains(RegExp(r'\s'))
+          ? '${stack[0]} $last'
+          : last;
+    });
 
 /// A sentence shorter than this is read together with its neighbour.
 const _short = 40;

@@ -1,0 +1,27 @@
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - example/build/**
+  language:
+    strict-casts: true
+    strict-raw-types: true
+    strict-inference: true
+
+linter:
+  rules:
+    - unawaited_futures
+    - discarded_futures
+    - prefer_final_locals
+    - prefer_final_in_for_each
+    - directives_ordering
+    - only_throw_errors
+    - close_sinks
+    - use_super_parameters
+    - unnecessary_lambdas
+    - prefer_single_quotes
+    - always_declare_return_types
+    - avoid_dynamic_calls
+    - avoid_void_async
+    - curly_braces_in_flow_control_structures

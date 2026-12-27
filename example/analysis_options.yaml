@@ -1,0 +1,6 @@
+analyzer:
+  exclude:
+    - android/**
+    - windows/**
+    - linux/**
+include: ../analysis_options.yaml

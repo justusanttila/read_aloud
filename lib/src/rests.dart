@@ -1,0 +1,194 @@
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'english/sentences.dart';
+import 'speech_engine.dart';
+
+/// How long the voice rests at a mark, in seconds. The models rest about as
+/// long at a comma as at a full stop or an ellipsis, so the longer ones are
+/// made here.
+enum Rest {
+  comma(0),
+  colon(0.32),
+  dash(0.38),
+  sentence(0.42),
+
+  /// An ellipsis the sentence goes on after.
+  hesitation(0.5),
+  ellipsis(0.7);
+
+  const Rest(this.seconds);
+
+  final double seconds;
+}
+
+/// What a line break adds to the rest at the mark before it.
+const _paragraph = 0.25;
+
+/// The rest between two parts of one sentence cut to fit the model.
+const _cut = 0.2;
+
+final _marks = RegExp(
+  '(?<dots>\\.{2,}|…+)|(?<dash>[—―]|--)|(?<end>[.!?。！？]+)|(?<colon>[;:])|,',
+);
+final _closing = RegExp('[”"’\'»)\\]」』]*');
+final _lowercase = RegExp(r'^[^\S\r\n]*\p{Ll}', unicode: true);
+
+/// The marks in [text] and where each ends. One inside a word or a number,
+/// or after an abbreviation, is none.
+List<(int, Rest)> restsIn(String text) {
+  final ends = {for (final sentence in splitSentences(text)) sentence.end};
+  final rests = <(int, Rest)>[];
+  for (final match in _marks.allMatches(text)) {
+    final at = _closing.matchAsPrefix(text, match.end)!.end;
+    final isDash = match.namedGroup('dash') != null;
+    if (!isDash && at < text.length && text[at].trim().isNotEmpty) {
+      if (match.namedGroup('dots') == null) continue;
+    }
+    final goesOn = _lowercase.hasMatch(text.substring(at));
+    final Rest rest;
+    if (match.namedGroup('dots') != null) {
+      rest = goesOn ? Rest.hesitation : Rest.ellipsis;
+    } else if (isDash) {
+      rest = Rest.dash;
+    } else if (match.namedGroup('end') case final mark?) {
+      if (ends.contains(at)) {
+        rest = Rest.sentence;
+      } else if (mark.startsWith('.')) {
+        continue;
+      } else {
+        // "What?" he asked.
+        rest = Rest.comma;
+      }
+    } else {
+      rest = match.namedGroup('colon') != null ? Rest.colon : Rest.comma;
+    }
+    rests.add((at, rest));
+  }
+  return rests;
+}
+
+/// Cuts the sentence at [sentence] after each ellipsis in it.
+List<TextSentence> cutAtEllipses(String text, TextSentence sentence) {
+  final pieces = <TextSentence>[];
+  var start = sentence.start;
+  for (final (at, rest) in restsIn(sentence.of(text))) {
+    final end = sentence.start + at;
+    if (end == sentence.end) break;
+    if (rest != Rest.ellipsis && rest != Rest.hesitation) continue;
+    pieces.add(TextSentence(start, end));
+    start = end + (text.length - end - text.substring(end).trimLeft().length);
+  }
+  return [
+    ...pieces,
+    TextSentence(start, sentence.end, endsParagraph: sentence.endsParagraph),
+  ];
+}
+
+/// How long the voice rests after [piece] of [text], which was read in one
+/// go, in seconds.
+double restAfter(
+  String text,
+  TextSentence piece, {
+  required bool endsSentence,
+}) {
+  final last = restsIn(piece.of(text)).lastOrNull;
+  var mark = last != null && last.$1 == piece.end - piece.start
+      ? last.$2
+      : null;
+  if (mark == Rest.ellipsis && _lowercase.hasMatch(text.substring(piece.end))) {
+    mark = Rest.hesitation;
+  }
+  final seconds = mark?.seconds ?? 0;
+  if (!endsSentence) return max(seconds, _cut);
+  final rest = max(seconds, Rest.sentence.seconds);
+  return piece.endsParagraph ? rest + _paragraph : rest;
+}
+
+/// Lengthens the rests inside [audio], which reads [text], to what the marks
+/// there ask for, times [scale]. Rests are never shortened.
+///
+/// The models don't say when they read what, so each mark is matched to the
+/// quiet stretch nearest to where it should come. A mark the voice ran
+/// straight through is left as it is.
+SpeechAudio stretchRests(SpeechAudio audio, String text, {double scale = 1}) {
+  final marks = [
+    for (final mark in restsIn(text))
+      if (mark.$1 < text.length) mark,
+  ];
+  if (marks.every((mark) => mark.$2 == Rest.comma)) return audio;
+  final rate = audio.sampleRate;
+  final total = audio.samples.length;
+  final quiet = _quietStretches(audio);
+
+  final added = <(int, int)>[];
+  var place = 0;
+  var heard = 0;
+  var next = 0;
+  for (final (at, rest) in marks) {
+    // Counted from the last mark that was found, so that a word read slowly
+    // doesn't put off all that follow.
+    final pace = (total - heard) / max(1, text.length - place);
+    final expected = heard + (at - place) * pace;
+    final reach = 0.35 * rate + 0.3 * (expected - heard);
+    int? best;
+    var bestCost = double.infinity;
+    for (var i = next; i < quiet.length; i++) {
+      final (start, end) = quiet[i];
+      final off = ((start + end) / 2 - expected).abs();
+      if (off > reach) continue;
+      final cost = off - 2 * (end - start);
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = i;
+      }
+    }
+    if (best == null) continue;
+    final (start, end) = quiet[best];
+    final missing = (rest.seconds * scale * rate).round() - (end - start);
+    if (missing > 0) added.add(((start + end) ~/ 2, missing));
+    place = at;
+    heard = end;
+    next = best + 1;
+  }
+  if (added.isEmpty) return audio;
+
+  final samples = Float32List(
+    added.fold(total, (length, rest) => length + rest.$2),
+  );
+  var from = 0;
+  var to = 0;
+  for (final (at, length) in [...added, (total, 0)]) {
+    samples.setRange(to, to + at - from, audio.samples, from);
+    to += at - from + length;
+    from = at;
+  }
+  return SpeechAudio(samples, rate);
+}
+
+/// The stretches inside [audio] where nothing is said, as sample positions.
+List<(int, int)> _quietStretches(SpeechAudio audio) {
+  final samples = audio.samples;
+  final frame = audio.sampleRate ~/ 100;
+  var loudest = 0.0;
+  for (final sample in samples) {
+    loudest = max(loudest, sample.abs());
+  }
+  final limit = loudest * 0.04;
+  final stretches = <(int, int)>[];
+  int? since;
+  for (var at = 0; at + frame <= samples.length; at += frame) {
+    var isQuiet = true;
+    for (var i = at; i < at + frame && isQuiet; i++) {
+      isQuiet = samples[i].abs() < limit;
+    }
+    if (isQuiet) {
+      since ??= at;
+    } else if (since != null) {
+      // Shorter ones are inside words, before a "t" or a "k".
+      if (since > 0 && at - since >= 7 * frame) stretches.add((since, at));
+      since = null;
+    }
+  }
+  return stretches;
+}

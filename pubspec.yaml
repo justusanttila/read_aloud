@@ -1,0 +1,37 @@
+name: read_aloud
+description: Reads English text aloud one sentence at a time, with a voice on the device or one that a service makes.
+version: 0.1.0
+publish_to: 'none'
+
+environment:
+  sdk: ^3.12.1
+  flutter: '>=3.44.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  crypto: ^3.0.6
+  # Runs the voice models. Only lib/src/runtime/onnx_runtime.dart names it,
+  # so another plugin can take its place.
+  flutter_onnxruntime: ^1.10.0
+  # Plays the audio, as one sound that goes on while more is made.
+  flutter_soloud: ^5.6.1
+  path: ^1.9.0
+  # Splits accented letters for Supertonic, which reads base letters and
+  # accents apart.
+  unorm_dart: ^0.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  assets:
+    - assets/english/us_gold.json.gz
+    - assets/english/us_silver.json.gz
+    - assets/english/us_guesser.bin.gz
+    - assets/english/gb_gold.json.gz
+    - assets/english/gb_silver.json.gz
+    - assets/english/gb_guesser.bin.gz
+    - assets/english/LICENSE-misaki.txt

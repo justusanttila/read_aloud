@@ -1,0 +1,67 @@
+name: Build the comparison app
+
+# Started by hand from the Actions tab. The app is downloaded from the
+# finished run's page.
+on:
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: Windows
+        type: boolean
+        default: true
+      linux:
+        description: Linux
+        type: boolean
+        default: false
+
+defaults:
+  run:
+    working-directory: example
+
+jobs:
+  windows:
+    if: inputs.windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter build windows --release
+      # Beside the app, so it starts on a PC without the redistributable.
+      - name: Visual C++ runtime
+        shell: pwsh
+        run: |
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$env:SystemRoot\System32\$dll" build\windows\x64\runner\Release\
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voice-comparison-windows
+          path: example/build/windows/x64/runner/Release
+          if-no-files-found: error
+          retention-days: 14
+
+  linux:
+    if: inputs.linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          cache: true
+      - name: Linux libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libasound2-dev
+      - run: flutter build linux --release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voice-comparison-linux
+          path: example/build/linux/x64/release/bundle
+          if-no-files-found: error
+          retention-days: 14

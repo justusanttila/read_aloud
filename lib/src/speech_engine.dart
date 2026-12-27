@@ -75,6 +75,10 @@ abstract class SpeechEngine {
   /// before [speak].
   bool fits(String text);
 
+  /// Whether the voice stops at an ellipsis. One that runs on is given the
+  /// text up to it alone, so that there is a rest.
+  bool get stopsAtEllipsis;
+
   /// Makes the audio of one sentence, or null when nothing in it can be read
   /// aloud. A [speed] of 1 is the model's normal pace. [steps] is how many
   /// times a model that refines its sound does so, null for the model's usual

@@ -11,6 +11,9 @@ class _Engine implements SpeechEngine {
   SpeechModel get model => SpeechModel.kokoro;
 
   @override
+  bool stopsAtEllipsis = false;
+
+  @override
   bool fits(String text) => text.length <= 20;
 
   @override
@@ -54,6 +57,32 @@ void main() {
       expect(pauses[2], greaterThan(pauses[0]), reason: 'end of a paragraph');
     },
   );
+
+  test('a voice that runs through an ellipsis is stopped at it', () async {
+    const text = 'I… know. “No…” Yes.';
+    Future<List<SpokenSentence>> read(_Engine engine) =>
+        SpeechReader(engine).read(text, voice: 'v').toList();
+    final engine = _Engine();
+    final sentences = await read(engine);
+    expect(engine.read, ['I…', 'know. “No…”', 'Yes.']);
+    expect(sentences[0].pauseAfter, lessThan(sentences[1].pauseAfter));
+    expect(sentences[0].pauseAfter, greaterThan(sentences[2].pauseAfter * 0.5));
+
+    final other = _Engine()..stopsAtEllipsis = true;
+    await read(other);
+    expect(other.read, [text]);
+  });
+
+  test('the rests follow the speed and what the listener wants', () async {
+    Future<Duration> rest({
+      double speed = 1,
+      double pauses = 1,
+    }) async => (await SpeechReader(
+      _Engine(),
+    ).read('One.', voice: 'v', speed: speed, pauses: pauses).single).pauseAfter;
+    expect(await rest(speed: 1.5), lessThan(await rest()));
+    expect(await rest(pauses: 1.5), greaterThan(await rest()));
+  });
 
   test('takes away the silence around a sentence', () async {
     final sentence = await SpeechReader(

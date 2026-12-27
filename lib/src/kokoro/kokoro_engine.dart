@@ -51,6 +51,9 @@ class KokoroEngine implements SpeechEngine {
   final _voices = <String, Float32List>{};
 
   @override
+  bool get stopsAtEllipsis => false;
+
+  @override
   bool fits(String text) =>
       _pronouncer.pronounce(text).symbols.runes.length <= kokoroMaxSymbols;
 

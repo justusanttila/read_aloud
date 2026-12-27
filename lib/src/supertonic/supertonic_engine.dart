@@ -88,6 +88,9 @@ class SupertonicEngine implements SpeechEngine {
   final _voices = <String, _Style>{};
 
   @override
+  bool get stopsAtEllipsis => true;
+
+  @override
   bool fits(String text) => text.length <= _maxCharacters;
 
   @override

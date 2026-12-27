@@ -122,6 +122,15 @@ class _ComparisonPageState extends State<ComparisonPage> {
                     _Threads(comparison: comparison),
                   ],
                 ),
+                SliderSetting(
+                  label: 'Pauses',
+                  value: comparison.pauses,
+                  min: 0.5,
+                  max: 2,
+                  divisions: 30,
+                  shown: asTimes(comparison.pauses, 2),
+                  onChanged: comparison.busy ? null : comparison.setPauses,
+                ),
                 _Unsure(
                   pronunciation: _story.pronunciation,
                   onPick: (start, end) {

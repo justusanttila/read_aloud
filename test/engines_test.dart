@@ -179,7 +179,7 @@ void main() {
   test('Supertonic gets tidy text without anything it takes as a command', () {
     expect(
       supertonicText('“Wait”—he said… <laugh> 😀 at [once]'),
-      '<en>"Wait"-he said... laugh at once.</en>',
+      '<en>"Wait", he said... laugh at once.</en>',
     );
   });
 }

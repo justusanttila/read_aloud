@@ -69,19 +69,19 @@ class SideCard extends StatelessWidget {
                 ),
               ],
             ),
-            _Setting(
+            SliderSetting(
               label: 'Speed',
               value: side.speed,
               min: 0.5,
               max: 2,
               divisions: 30,
-              shown: _times(side.speed, 2),
+              shown: asTimes(side.speed, 2),
               onChanged: comparison.busy
                   ? null
                   : (speed) => comparison.change(side, speed: speed),
             ),
             if (side.steps case final steps?)
-              _Setting(
+              SliderSetting(
                 label: 'Steps',
                 value: steps.toDouble(),
                 min: 1,
@@ -137,7 +137,8 @@ class SideCard extends StatelessWidget {
   }
 }
 
-String _times(double value, int digits) => '${value.toStringAsFixed(digits)}×';
+/// "1.25×".
+String asTimes(double value, int digits) => '${value.toStringAsFixed(digits)}×';
 
 String _seconds(Duration duration) =>
     '${(duration.inMilliseconds / 1000).toStringAsFixed(1)} s';
@@ -159,7 +160,7 @@ class _Result extends StatelessWidget {
     return Row(
       spacing: 12,
       children: [
-        Text(_times(times, 1), style: theme.textTheme.headlineSmall),
+        Text(asTimes(times, 1), style: theme.textTheme.headlineSmall),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,8 +238,9 @@ class _Download extends StatelessWidget {
 }
 
 /// A labelled slider with its value beside it.
-class _Setting extends StatelessWidget {
-  const _Setting({
+class SliderSetting extends StatelessWidget {
+  const SliderSetting({
+    super.key,
     required this.label,
     required this.value,
     required this.min,
@@ -259,7 +261,7 @@ class _Setting extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      SizedBox(width: 48, child: Text(label)),
+      SizedBox(width: 56, child: Text(label)),
       Expanded(
         child: Slider(
           value: value,

@@ -69,6 +69,15 @@ class Comparison extends ChangeNotifier {
   int? get threads => _threads;
   int? _threads;
 
+  /// How long both sides rest at full stops and other marks; 1 is usual.
+  double get pauses => _pauses;
+  double _pauses = 1;
+
+  void setPauses(double value) {
+    _pauses = value;
+    notifyListeners();
+  }
+
   Side? loading;
   Side? reading;
 
@@ -200,9 +209,13 @@ class Comparison extends ChangeNotifier {
     notifyListeners();
     final watch = Stopwatch()..start();
     await _player.play(
-      SpeechReader(
-        engine,
-      ).read(text, voice: side.voice, speed: side.speed, steps: side.steps),
+      SpeechReader(engine).read(
+        text,
+        voice: side.voice,
+        speed: side.speed,
+        steps: side.steps,
+        pauses: pauses,
+      ),
       onMade: (sentence) {
         side
           ..spoken += sentence.audio.duration

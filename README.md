@@ -39,6 +39,10 @@ await for (final sentence in sentences) {
 Short sentences of a paragraph are read together, so one piece of audio can
 cover a few of them.
 
+The rests at full stops, ellipses, dashes and paragraphs are set in
+`lib/src/rests.dart`, as the models rest about as long at each. `pauses` makes
+them all longer or shorter.
+
 Supertonic refines its sound in steps, 5 unless `read` is given another number
 of `steps`: more take longer and sound cleaner. Kokoro has none.
 

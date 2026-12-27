@@ -59,6 +59,7 @@ class KokoroEngine implements SpeechEngine {
     String text, {
     required String voice,
     double speed = 1,
+    int? steps,
   }) async {
     final symbols = _pronouncer.pronounce(text).symbols;
     if (!symbols.contains(RegExp(r'\p{L}', unicode: true))) return null;

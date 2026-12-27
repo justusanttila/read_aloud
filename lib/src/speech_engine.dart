@@ -76,11 +76,14 @@ abstract class SpeechEngine {
   bool fits(String text);
 
   /// Makes the audio of one sentence, or null when nothing in it can be read
-  /// aloud. A [speed] of 1 is the model's normal pace.
+  /// aloud. A [speed] of 1 is the model's normal pace. [steps] is how many
+  /// times a model that refines its sound does so, null for the model's usual
+  /// number ([SpeechModel.usualSteps]); the other models don't use it.
   Future<SpeechAudio?> speak(
     String text, {
     required String voice,
     double speed = 1,
+    int? steps,
   });
 
   /// Frees the model's memory. The engine can't be used afterwards.

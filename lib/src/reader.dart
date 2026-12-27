@@ -45,6 +45,7 @@ class SpeechReader {
     String text, {
     required String voice,
     double speed = 1,
+    int? steps,
   }) async* {
     for (final sentence in splitSentences(text)) {
       final pieces = cutToFit(text, sentence, engine.fits);
@@ -54,6 +55,7 @@ class SpeechReader {
           piece.of(text),
           voice: voice,
           speed: speed,
+          steps: steps,
         );
         watch.stop();
         if (audio == null) continue;

@@ -13,9 +13,6 @@ import 'supertonic_text.dart';
 /// The longest text its makers give it in one run, in characters.
 const _maxCharacters = 300;
 
-/// How many times the sound is refined. Fewer is faster; two sounds robotic.
-const _steps = 5;
-
 /// The pace its makers use as the normal one.
 const _normalSpeed = 1.05;
 
@@ -98,7 +95,10 @@ class SupertonicEngine implements SpeechEngine {
     String text, {
     required String voice,
     double speed = 1,
+    int? steps,
   }) async {
+    final rounds = steps ?? model.usualSteps!;
+    if (rounds < 1) throw RangeError.range(rounds, 1, null, 'steps');
     if (!text.contains(RegExp(r'[\p{L}\p{N}]', unicode: true))) return null;
     final ids = [
       for (final unit in supertonicText(text).codeUnits)
@@ -151,8 +151,8 @@ class SupertonicEngine implements SpeechEngine {
         ]),
       );
       final soundMask = await hold(_ones([1, 1, length]));
-      final steps = await hold(_number(_steps));
-      for (var step = 0; step < _steps; step++) {
+      final total = await hold(_number(rounds));
+      for (var step = 0; step < rounds; step++) {
         sound = await run(_refiner, {
           'noisy_latent': sound,
           'text_emb': encoded,
@@ -160,7 +160,7 @@ class SupertonicEngine implements SpeechEngine {
           'text_mask': textMask,
           'latent_mask': soundMask,
           'current_step': await hold(_number(step)),
-          'total_step': steps,
+          'total_step': total,
         });
       }
       final audio = await (await run(_vocoder, {'latent': sound})).toFloats();

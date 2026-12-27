@@ -162,6 +162,18 @@ void main() {
     expect(steps.first['noisy_latent'], hasLength(6 * 20));
     expect(audio!.samples.length, closeTo(200, 1));
     expect(runtime.held, 0, reason: 'everything is given back');
+
+    runtime.runs.clear();
+    await SpeechReader(engine).read('Hi', voice: 'F1', steps: 2).drain<void>();
+    expect(
+      [
+        for (final (name, inputs) in runtime.runs)
+          if (name == 'vector_estimator.onnx')
+            (inputs['current_step']!.single, inputs['total_step']!.single),
+      ],
+      [(0, 2), (1, 2)],
+      reason: 'fewer steps when asked',
+    );
   });
 
   test('Supertonic gets tidy text without anything it takes as a command', () {

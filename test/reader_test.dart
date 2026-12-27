@@ -18,6 +18,7 @@ class _Engine implements SpeechEngine {
     String text, {
     required String voice,
     double speed = 1,
+    int? steps,
   }) async {
     if (text == '***') return null;
     read.add(text);

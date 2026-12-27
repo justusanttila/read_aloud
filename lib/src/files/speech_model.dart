@@ -31,6 +31,7 @@ class SpeechModel {
     required this.licenceUrl,
     required this.voices,
     required this.files,
+    this.usualSteps,
   });
 
   /// Stable, so apps can save which model was chosen.
@@ -53,6 +54,10 @@ class SpeechModel {
   /// The first is the default.
   final List<SpeechVoice> voices;
   final List<ModelFile> files;
+
+  /// How many times it refines the sound unless told otherwise. More takes
+  /// longer and sounds cleaner. Null for a model that makes it in one go.
+  final int? usualSteps;
 
   int get bytes => files.fold(0, (sum, file) => sum + file.bytes);
 
@@ -112,6 +117,7 @@ class SpeechModel {
     kind: SpeechModelKind.supertonic,
     directory: 'supertonic-3',
     mainFile: 'onnx/vector_estimator.onnx',
+    usualSteps: 5,
     source:
         'https://huggingface.co/Supertone/supertonic-3/resolve/'
         '3cadd1ee6394adea1bd021217a0e650ede09a323',

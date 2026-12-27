@@ -12,12 +12,17 @@ const _throwaway = 'The model is ready to read.';
 
 /// One side of the comparison: what it reads with, and how fast that went.
 class Side {
-  Side(this.label, this.model) : voice = model.voices.first.id;
+  Side(this.label, this.model)
+    : voice = model.voices.first.id,
+      steps = model.usualSteps;
 
   final String label;
   SpeechModel model;
   String voice;
   double speed = 1;
+
+  /// How many times the sound is refined, for a model that does that.
+  int? steps;
 
   /// What this side has read since play was last pressed.
   Duration spoken = Duration.zero;
@@ -84,13 +89,26 @@ class Comparison extends ChangeNotifier {
     _forgetSpeeds();
   }
 
-  void change(Side side, {SpeechModel? model, String? voice, double? speed}) {
+  void change(
+    Side side, {
+    SpeechModel? model,
+    String? voice,
+    double? speed,
+    int? steps,
+  }) {
     if (model != null && model.id != side.model.id) {
       if (!model.voices.any((voice) => voice.id == side.voice)) {
         side.voice = model.voices.first.id;
       }
       side
         ..model = model
+        ..steps = model.usualSteps
+        .._forget();
+    }
+    // Unlike the speed, the steps decide how long the audio takes to make.
+    if (steps != null && steps != side.steps) {
+      side
+        ..steps = steps
         .._forget();
     }
     side
@@ -178,7 +196,9 @@ class Comparison extends ChangeNotifier {
     reading = side;
     notifyListeners();
     await _player.play(
-      SpeechReader(engine).read(text, voice: side.voice, speed: side.speed),
+      SpeechReader(
+        engine,
+      ).read(text, voice: side.voice, speed: side.speed, steps: side.steps),
       onMade: (sentence) {
         side
           ..firstSound ??= sentence.madeIn

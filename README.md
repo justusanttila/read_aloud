@@ -36,6 +36,9 @@ await for (final sentence in sentences) {
 }
 ```
 
+Supertonic refines its sound in steps, 5 unless `read` is given another number
+of `steps`: more take longer and sound cleaner. Kokoro has none.
+
 Playing the audio is the app's part; `wavBytes` makes a WAV file of it.
 
 ## Comparison app

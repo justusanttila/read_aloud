@@ -69,24 +69,29 @@ class SideCard extends StatelessWidget {
                 ),
               ],
             ),
-            Row(
-              children: [
-                const Text('Speed'),
-                Expanded(
-                  child: Slider(
-                    value: side.speed,
-                    min: 0.5,
-                    max: 2,
-                    divisions: 30,
-                    label: _times(side.speed, 2),
-                    onChanged: comparison.busy
-                        ? null
-                        : (speed) => comparison.change(side, speed: speed),
-                  ),
-                ),
-                SizedBox(width: 48, child: Text(_times(side.speed, 2))),
-              ],
+            _Setting(
+              label: 'Speed',
+              value: side.speed,
+              min: 0.5,
+              max: 2,
+              divisions: 30,
+              shown: _times(side.speed, 2),
+              onChanged: comparison.busy
+                  ? null
+                  : (speed) => comparison.change(side, speed: speed),
             ),
+            if (side.steps case final steps?)
+              _Setting(
+                label: 'Steps',
+                value: steps.toDouble(),
+                min: 1,
+                max: 16,
+                divisions: 15,
+                shown: '$steps',
+                onChanged: comparison.busy
+                    ? null
+                    : (steps) => comparison.change(side, steps: steps.round()),
+              ),
             if (comparison.canRead(side))
               Row(
                 spacing: 16,
@@ -221,6 +226,45 @@ class _Download extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A labelled slider with its value beside it.
+class _Setting extends StatelessWidget {
+  const _Setting({
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.divisions,
+    required this.shown,
+    required this.onChanged,
+  });
+
+  final String label;
+  final double value;
+  final double min;
+  final double max;
+  final int divisions;
+  final String shown;
+  final ValueChanged<double>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      SizedBox(width: 48, child: Text(label)),
+      Expanded(
+        child: Slider(
+          value: value,
+          min: min,
+          max: max,
+          divisions: divisions,
+          label: shown,
+          onChanged: onChanged,
+        ),
+      ),
+      SizedBox(width: 48, child: Text(shown)),
+    ],
+  );
 }
 
 class _Picker<T> extends StatelessWidget {

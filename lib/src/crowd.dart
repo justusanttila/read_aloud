@@ -133,10 +133,13 @@ List<CrowdLine> crowdLinesIn(String text) {
   return lines;
 }
 
-/// Kokoro's clearest voices that sound least alike, for each accent.
-const _kokoroCrowds = [
+/// The clearest voices of Kokoro and Phonon that sound least alike, for each
+/// accent: American, then British.
+const _crowds = [
+  ['trevor', 'harper', 'easton', 'zoey'],
   ['am_michael', 'af_bella', 'am_fenrir', 'af_sarah'],
   ['bm_george', 'bf_emma', 'bm_fable', 'bf_isabella'],
+  ['hugh', 'pippa', 'alfie', 'maeve'],
 ];
 
 /// The voices among [voices] to read what several people say at once with,
@@ -146,9 +149,12 @@ List<String> crowdFor(List<SpeechVoice> voices, String narrator) {
     for (final voice in voices)
       if (voice.id != narrator) voice.id,
   ];
-  final accents = narrator.startsWith('b')
-      ? _kokoroCrowds.reversed
-      : _kokoroCrowds;
+  final isBritish = voices.any(
+    (voice) => voice.id == narrator && voice.name.contains('UK '),
+  );
+  final accents = isBritish || narrator.startsWith(RegExp('b[fm]_'))
+      ? _crowds.reversed
+      : _crowds;
   for (final crowd in accents) {
     final known = crowd.where(others.contains).take(_mostVoices).toList();
     if (known.length == _mostVoices) return known;

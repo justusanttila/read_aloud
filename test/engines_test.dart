@@ -336,6 +336,18 @@ void main() {
     expect(phononText('Ryūnosuke~ ♥ ran'), 'Ryunosuke ran.');
     expect(phononText('Noooo way'), 'No way.');
     expect(
+      phononText('Kyaaaa! Gwaaaah! Dogaaaan!'),
+      'Kyaa-aah! Gwaa-aah! Dogan!',
+    );
+    expect(
+      phononText('BOOOOM! Wooosh, eeeek, yeees, hmmmm, soooo looong'),
+      'BOoM! Woosh, eek, yes, hmm, so long.',
+    );
+    expect(
+      phononText('W-What? Th-th-that, I-I... a T-shirt, re-read'),
+      'What? that, I. a T-shirt, re-read.',
+    );
+    expect(
       phononText(r'1,250 coins, 21st, $5 million, £1 at 10:30, 10–12 men.'),
       'One thousand two hundred fifty coins, twenty-first, '
       'five million dollars, one pound at 10:30, ten to twelve men.',

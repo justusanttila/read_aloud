@@ -199,6 +199,9 @@ void main() {
       'af_sarah',
     ]);
     expect(crowdFor(kokoro, 'bf_emma').first, 'bm_george');
+    final phonon = SpeechModel.phononCompressed.voices;
+    expect(crowdFor(phonon, 'freya'), ['hugh', 'pippa', 'alfie']);
+    expect(crowdFor(phonon, 'harper'), ['trevor', 'easton', 'zoey']);
     final others = [
       for (final id in ['f1', 'f2', 'f3', 'm1', 'm2']) SpeechVoice(id, id),
     ];

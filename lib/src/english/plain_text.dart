@@ -15,7 +15,38 @@ final _number = RegExp(
   r'(?![\d:-]|[,.]\d)(?: (hundred|thousand|million|billion|trillion)\b)?',
   unicode: true,
 );
-final _stretched = RegExp(r'([aeiouyhw])\1{2,}', caseSensitive: false);
+
+/// "Kyaaaa" and "Gwaaah", which are said in two breaths of the same sound:
+/// any other way to write them came out short, or as another word.
+final _scream = RegExp(
+  r'(a)a{2,}h*(?!\p{L})',
+  caseSensitive: false,
+  unicode: true,
+);
+final _stretched = RegExp(r'([aeiouyhwmrsz])\1{2,}', caseSensitive: false);
+
+final _letter = RegExp(r'^\p{L}', unicode: true);
+
+/// Where a stretched "o" or "e" was most likely two of them, as in "Boooom"
+/// and "Eeeek", and not one, as in "Noooo" and "Yeees".
+final _twoOs = RegExp(
+  r'[mkdf]|sh|l(?!d)|n(?![\p{L}])',
+  caseSensitive: false,
+  unicode: true,
+);
+final _twoEs = RegExp(
+  r'[ktpdn]|(?!\p{L})',
+  caseSensitive: false,
+  unicode: true,
+);
+final _oosBefore = RegExp(r'[bhmwz]$', caseSensitive: false);
+
+/// "W-What": the letter alone would be read out by its name.
+final _stutter = RegExp(
+  r'(?<![\p{L}\d-])(?:([\p{L}]|[CSTWcstw]h)-)+(?=\1)(?=\p{L})',
+  caseSensitive: false,
+  unicode: true,
+);
 
 const _currencies = {
   r'$': ('dollar', 'dollars'), '€': ('euro', 'euros'), //
@@ -40,12 +71,31 @@ String plainText(String text) => text
       return '${match[1]}${from < to ? ' to ' : ' '}${match[2]}';
     })
     .replaceAllMapped(_number, _spoken)
-    .replaceAllMapped(_stretched, (match) => match[1]!)
+    .replaceAllMapped(_scream, (match) => '${match[1]}a-aah')
+    .replaceAllMapped(_stretched, _shortened)
+    .replaceAll(_stutter, '')
     .replaceAll('@', ' at ')
     .replaceAll('%', ' percent')
     .replaceAll('&', ' and ')
     .replaceAll('+', ' plus ')
     .replaceAll('=', ' equals ');
+
+/// A sound written long, as briefly as the word is written otherwise.
+String _shortened(Match match) {
+  final letter = match[1]!;
+  final before = match.input.substring(0, match.start);
+  final two = switch (letter.toLowerCase()) {
+    'o' =>
+      _twoOs.matchAsPrefix(match.input, match.end) != null ||
+          !_letter.hasMatch(match.input.substring(match.end)) &&
+              _oosBefore.hasMatch(before),
+    'e' => _twoEs.matchAsPrefix(match.input, match.end) != null,
+    // "Hmm", "Shh", "Grr", "Pss" and "Zzz".
+    'a' || 'i' || 'u' || 'y' || 'w' => false,
+    _ => true,
+  };
+  return two ? letter + letter.toLowerCase() : letter;
+}
 
 /// [text] starting and ending like a sentence, as the models were taught.
 String asSentence(String text) {

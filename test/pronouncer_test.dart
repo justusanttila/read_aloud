@@ -9,8 +9,8 @@ void main() {
   setUpAll(() {
     pronouncer = EnglishPronouncer(
       EnglishDictionary.decode(
-        File('assets/english/us_gold.json.gz').readAsBytesSync(),
-        File('assets/english/us_silver.json.gz').readAsBytesSync(),
+        File('example/assets/english/us_gold.json.gz').readAsBytesSync(),
+        File('example/assets/english/us_silver.json.gz').readAsBytesSync(),
       ),
     );
   });
@@ -110,7 +110,7 @@ void main() {
       guessing = EnglishPronouncer(
         pronouncer.dictionary,
         guesser: WordGuesser.decode(
-          File('assets/english/us_guesser.bin.gz').readAsBytesSync(),
+          File('example/assets/english/us_guesser.bin.gz').readAsBytesSync(),
         ),
       );
     });
@@ -182,7 +182,7 @@ void main() {
     late EnglishPronouncer british;
     setUpAll(() {
       List<int> read(String name) =>
-          File('assets/english/gb_$name.gz').readAsBytesSync();
+          File('example/assets/english/gb_$name.gz').readAsBytesSync();
       british = EnglishPronouncer(
         EnglishDictionary.decode(read('gold.json'), read('silver.json')),
         guesser: WordGuesser.decode(

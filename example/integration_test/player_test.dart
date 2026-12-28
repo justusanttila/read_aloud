@@ -74,4 +74,36 @@ void main() {
       await playing.timeout(const Duration(seconds: 3));
     });
   });
+
+  testWidgets('sentences are made in batches, with a rest between', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      // Half a second each.
+      const count = 12;
+      Stream<SpokenSentence> sentences() async* {
+        for (var i = 0; i < count; i++) {
+          yield sentence(i);
+        }
+      }
+
+      final player = SpeechPlayer(
+        enoughAhead: const Duration(seconds: 2),
+        goesOnAt: const Duration(seconds: 1),
+      );
+      // How much was ready ahead each time one was made.
+      final before = <double>[];
+      final heard = <int>[];
+      await player.play(
+        sentences(),
+        onStart: (s) => heard.add(s.start),
+        onMade: (_) => before.add(player.ahead.inMilliseconds / 1000),
+      );
+      expect(heard, [for (var i = 0; i < count; i++) i]);
+      expect(before.take(5), everyElement(lessThanOrEqualTo(2)));
+      // The first one after a rest is made with a second left, not sooner.
+      expect(before[5], lessThan(1.05));
+      expect(before[6], greaterThan(1));
+    });
+  });
 }

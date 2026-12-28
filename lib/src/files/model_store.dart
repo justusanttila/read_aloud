@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import '../phonon/phonon_voice.dart';
 import 'speech_model.dart';
 
 class DownloadProgress {
@@ -187,6 +189,37 @@ class ModelStore {
       );
     }
   }
+
+  /// Adds a voice of the user's own to [model], from the [file] that Phonon's
+  /// makers give for one ("Download for Phonon" in their studio). It is then
+  /// read with as the voice [id]. Deleting the model leaves it there.
+  ///
+  /// Throws a [FormatException] when the file isn't such a voice.
+  Future<void> addVoice(SpeechModel model, String id, Uint8List file) async {
+    if (model.kind != SpeechModelKind.phonon) {
+      throw ArgumentError.value(model.id, 'model', 'takes no voices');
+    }
+    checkPhononVoice(file);
+    final target = _voice(model, id);
+    await target.parent.create(recursive: true);
+    // Whole or not at all, should the app end meanwhile.
+    final part = File('${target.path}.part');
+    await part.writeAsBytes(file, flush: true);
+    await part.rename(target.path);
+  }
+
+  /// Deletes a voice that [addVoice] added.
+  Future<void> removeVoice(SpeechModel model, String id) async {
+    final file = _voice(model, id);
+    if (await file.exists()) await file.delete();
+  }
+
+  /// Whether [addVoice] put the voice [id] on this device.
+  Future<bool> hasVoice(SpeechModel model, String id) =>
+      _voice(model, id).exists();
+
+  File _voice(SpeechModel model, String id) =>
+      File(p.join(root.path, model.directory, 'voices', '$id.safetensors'));
 
   /// Deletes the files of [model], except those another downloaded model
   /// shares.

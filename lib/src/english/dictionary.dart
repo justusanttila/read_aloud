@@ -16,16 +16,19 @@ class EnglishDictionary {
   final Map<String, Object?> _gold;
   final Map<String, Object?> _silver;
 
-  /// Reads the dictionary that comes with the package, off the UI thread.
+  /// Reads the dictionary from the app's assets in [folder], off the UI
+  /// thread. The package leaves its files to the apps that need them: they are
+  /// in `example/assets/english`.
   static Future<EnglishDictionary> load({
     EnglishAccent accent = EnglishAccent.american,
+    String folder = 'assets/english',
     AssetBundle? bundle,
   }) async {
     final assets = bundle ?? rootBundle;
     final files = [
       for (final name in ['gold', 'silver'])
         (await assets.load(
-          'packages/read_aloud/assets/english/${accent.asset}_$name.json.gz',
+          '$folder/${accent.asset}_$name.json.gz',
         )).buffer.asUint8List(),
     ];
     return Isolate.run(() => EnglishDictionary.decode(files[0], files[1]));

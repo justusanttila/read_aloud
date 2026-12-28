@@ -43,13 +43,15 @@ class WordGuesser {
   final EnglishAccent _accent;
   final _guesses = <String, String?>{};
 
-  /// Reads the network that comes with the package.
+  /// Reads the network from the app's assets in [folder], where
+  /// [EnglishDictionary.load] finds the dictionary.
   static Future<WordGuesser> load({
     EnglishAccent accent = EnglishAccent.american,
+    String folder = 'assets/english',
     AssetBundle? bundle,
   }) async {
     final data = await (bundle ?? rootBundle).load(
-      'packages/read_aloud/assets/english/${accent.asset}_guesser.bin.gz',
+      '$folder/${accent.asset}_guesser.bin.gz',
     );
     return WordGuesser.decode(data.buffer.asUint8List(), accent: accent);
   }

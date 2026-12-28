@@ -9,11 +9,17 @@ void main() {
 
   EnglishPronouncer load(EnglishAccent accent) => EnglishPronouncer(
     EnglishDictionary.decode(
-      File('assets/english/${accent.asset}_gold.json.gz').readAsBytesSync(),
-      File('assets/english/${accent.asset}_silver.json.gz').readAsBytesSync(),
+      File(
+        'example/assets/english/${accent.asset}_gold.json.gz',
+      ).readAsBytesSync(),
+      File(
+        'example/assets/english/${accent.asset}_silver.json.gz',
+      ).readAsBytesSync(),
     ),
     guesser: WordGuesser.decode(
-      File('assets/english/${accent.asset}_guesser.bin.gz').readAsBytesSync(),
+      File(
+        'example/assets/english/${accent.asset}_guesser.bin.gz',
+      ).readAsBytesSync(),
       accent: accent,
     ),
     readings: readings,

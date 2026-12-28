@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
@@ -14,6 +13,7 @@ import '../piece_tokenizer.dart';
 import '../runtime/neural_runtime.dart';
 import '../speech_engine.dart';
 import 'phonon_text.dart';
+import 'phonon_voice.dart';
 
 const _sampleRate = 24000;
 
@@ -24,7 +24,7 @@ const _framesPerSecond = 12.5;
 const _layers = 6;
 const _heads = 8;
 const _headSize = 64;
-const _width = 512;
+const _width = phononWidth;
 const _frameSize = 32;
 
 /// How sure the model has to be that the text has been said.
@@ -332,42 +332,4 @@ class PhononEngine extends SpeechEngine {
       await network.close();
     }
   }
-}
-
-/// A voice as its makers publish it, in a safetensors [file], turned into what
-/// the model takes in. Most voices are downloaded with this done.
-///
-/// [weights] is the model's own table for it, 512 by 512 numbers of which only
-/// the upper two bytes are kept, as in the original model.
-Float32List phononVoice(Uint8List file, Uint8List weights) {
-  final header = ByteData.sublistView(file).getUint64(0, Endian.little);
-  final tensors =
-      jsonDecode(utf8.decode(Uint8List.sublistView(file, 8, 8 + header)))
-          as Map<String, dynamic>;
-  final voice = tensors['speaker_wavs'] as Map<String, dynamic>;
-  final frames = (voice['shape'] as List).last as int;
-  final start = 8 + header + ((voice['data_offsets'] as List).first as int);
-  final values = ByteData.sublistView(file, start);
-  final upper = ByteData.sublistView(weights);
-  final table = Float32List(_width * _width);
-  final bits = table.buffer.asUint32List();
-  for (var i = 0; i < bits.length; i++) {
-    bits[i] = upper.getUint16(i * 2, Endian.little) << 16;
-  }
-  // The file has all frames of the first number, then of the second.
-  final result = Float32List(frames * _width);
-  final frame = Float32List(_width);
-  for (var at = 0; at < frames; at++) {
-    for (var i = 0; i < _width; i++) {
-      frame[i] = values.getFloat32((i * frames + at) * 4, Endian.little);
-    }
-    for (var row = 0; row < _width; row++) {
-      var sum = 0.0;
-      for (var i = 0; i < _width; i++) {
-        sum += table[row * _width + i] * frame[i];
-      }
-      result[at * _width + row] = sum;
-    }
-  }
-  return result;
 }

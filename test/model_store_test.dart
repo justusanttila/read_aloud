@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -122,5 +124,44 @@ void main() {
     expect(await store.isDownloaded(SpeechModel.kokoroCompressed), isTrue);
     await store.delete(SpeechModel.kokoroCompressed);
     expect(root.listSync(recursive: true).whereType<File>(), isEmpty);
+  });
+
+  test('a voice of the user’s own stays when the model is deleted', () async {
+    const phonon = SpeechModel.phononCompressed;
+    Uint8List voice(String shape, int numbers) {
+      final header = utf8.encode(
+        '{"speaker_wavs":{"dtype":"F32","shape":$shape,'
+        '"data_offsets":[0,${numbers * 4}]}}',
+      );
+      return (BytesBuilder()
+            ..add(Uint8List(8)..[0] = header.length)
+            ..add(header)
+            ..add(Uint8List(numbers * 4)))
+          .toBytes();
+    }
+
+    await store.addVoice(phonon, 'own-1', voice('[1,512,2]', 1024));
+    final added = File(
+      p.join(root.path, 'phonon', 'voices', 'own-1.safetensors'),
+    );
+    await store.delete(phonon);
+    expect(await added.exists(), isTrue);
+    expect(await store.hasVoice(phonon, 'own-1'), isTrue);
+
+    for (final wrong in [
+      voice('[1,512,3]', 1024),
+      voice('[1,80,2]', 160),
+      utf8.encode('a picture, perhaps'),
+      Uint8List(0),
+    ]) {
+      await expectLater(
+        store.addVoice(phonon, 'own-1', wrong),
+        throwsFormatException,
+      );
+    }
+    expect(await added.length(), greaterThan(4096), reason: 'the first stays');
+
+    await store.removeVoice(phonon, 'own-1');
+    expect(await added.exists(), isFalse);
   });
 }

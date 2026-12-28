@@ -3,6 +3,8 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import 'accent.dart';
 import 'dictionary.dart';
 import 'numbers.dart';
+import 'readings.dart';
+import 'romaji.dart';
 import 'word_guesser.dart';
 
 /// A word the voice skips: the dictionary doesn't have it, and it can't be
@@ -23,7 +25,7 @@ class UnreadWord {
 
 /// A word the dictionary lacks, read the way its spelling suggests.
 class GuessedWord {
-  const GuessedWord(this.text, this.start, this.symbols);
+  const GuessedWord(this.text, this.start, this.symbols, {this.isSure = false});
 
   final String text;
 
@@ -32,6 +34,9 @@ class GuessedWord {
 
   /// How it is read, in Kokoro's symbols.
   final String symbols;
+
+  /// Whether it is made of two known words, which leaves little to guess.
+  final bool isSure;
 
   int get end => start + text.length;
 
@@ -107,6 +112,12 @@ const _plain = {
 };
 final _doubled = RegExp(r'([bcdgklmnprstvxz])\1ing$|cking$');
 
+/// The same letter three times or more: no word has that, only one drawn out
+/// in a shout.
+final _drawnOut = RegExp(r'(\p{L})\1{2,}', unicode: true, caseSensitive: false);
+final _doubleConsonant = RegExp(r'([bdfgjlmnrvz])\1');
+final _lastH = RegExp(r'(?<=[aeiou])h+$');
+
 /// Turns English into sound symbols by looking each word up, following the
 /// rules of Misaki, which Kokoro was trained with. This is the basic lookup:
 /// it doesn't look at a word's part of speech. Words it can't find are guessed, or left out without a [guesser]; it reports
@@ -115,28 +126,36 @@ class EnglishPronouncer {
   const EnglishPronouncer(
     this.dictionary, {
     this.guesser,
+    this.readings,
     this.accent = EnglishAccent.american,
   });
 
   /// Reads the dictionary and the guesser that come with the package.
   static Future<EnglishPronouncer> load({
     EnglishAccent accent = EnglishAccent.american,
+    WordReadings? readings,
   }) async => EnglishPronouncer(
     await EnglishDictionary.load(accent: accent),
     guesser: await WordGuesser.load(accent: accent),
+    readings: readings,
     accent: accent,
   );
 
   /// One for every accent, for a model whose voices have both.
-  static Future<Map<EnglishAccent, EnglishPronouncer>> loadAll() async => {
+  static Future<Map<EnglishAccent, EnglishPronouncer>> loadAll({
+    WordReadings? readings,
+  }) async => {
     for (final accent in EnglishAccent.values)
-      accent: await load(accent: accent),
+      accent: await load(accent: accent, readings: readings),
   };
 
   /// The dictionary and the guesser have to be of the same accent.
   final EnglishAccent accent;
   final EnglishDictionary dictionary;
   final WordGuesser? guesser;
+
+  /// What an app has learned of words, before the dictionary.
+  final WordReadings? readings;
 
   bool get _british => accent == EnglishAccent.british;
 
@@ -160,7 +179,7 @@ class EnglishPronouncer {
       words++;
       final whole = piece.words.join('-');
       if (piece.words.length > 1) {
-        final sound = _word(whole, next);
+        final sound = _learned(whole) ?? _word(whole, next);
         if (sound != null) {
           piece.symbols = sound;
           next = next.before(sound, whole);
@@ -170,14 +189,23 @@ class EnglishPronouncer {
       var end = piece.start + whole.length;
       for (final word in piece.words.reversed) {
         final start = end - word.length;
-        var sound = _word(word, next);
+        final isShout = _drawnOut.hasMatch(word);
+        var sound = _learned(word);
+        sound ??= isShout ? _knownShout(word, next) : _word(word, next);
         if (sound == null) {
           final name = _withoutEnding(word);
-          final guess = _guess(name);
+          final guess = isShout ? _guessShout(name) : _guess(name);
           if (guess == null) {
             unread.add(UnreadWord(name, start));
           } else {
-            guessed.add(GuessedWord(name, start, _forKokoro(guess)));
+            guessed.add(
+              GuessedWord(
+                name,
+                start,
+                _forKokoro(guess),
+                isSure: _compound(bare(name).toLowerCase()) != null,
+              ),
+            );
             sound = _withEnding(guess, word.substring(name.length));
           }
         }
@@ -200,21 +228,66 @@ class EnglishPronouncer {
     );
   }
 
+  /// The sound of [word] as the app has learned it, also as "Aldric's".
+  String? _learned(String word) {
+    final readings = this.readings;
+    if (readings == null) return null;
+    final whole = readings.of(word, accent);
+    if (whole != null) return whole;
+    final name = _withoutEnding(word);
+    final sound = name == word ? null : readings.of(name, accent);
+    return sound == null
+        ? null
+        : _withEnding(sound, word.substring(name.length));
+  }
+
+  /// Whether [word] is only a word or a scream drawn out, as "Nooooo".
+  static bool isDrawnOut(String word) => _drawnOut.hasMatch(word);
+
   /// Two of Misaki's sounds are written differently for Kokoro.
   static String _forKokoro(String symbols) =>
       symbols.replaceAll('ɾ', 'T').replaceAll('ʔ', 't');
 
+  /// The sound of "Nooooo" or "Goood", when it is a word drawn out.
+  String? _knownShout(String word, _Next next) {
+    final lower = word.toLowerCase();
+    for (final letters in [r'$1$1', r'$1']) {
+      final short = lower.replaceAllMapped(
+        _drawnOut,
+        (match) => letters.replaceAll(r'$1', match[1]!),
+      );
+      if (dictionary.has(short)) return _word(short, next);
+    }
+    return null;
+  }
+
+  /// The sound of a scream such as "Gyaaaaah": what is left of it without the
+  /// letters that only make it longer.
+  String? _guessShout(String word) {
+    if (guesser == null) return null;
+    final lower = bare(word).toLowerCase();
+    final short = lower.replaceAllMapped(_drawnOut, (match) => match[1]!);
+    return pronounceRomaji(
+          short
+              .replaceAllMapped(_doubleConsonant, (match) => match[1]!)
+              .replaceAll(_lastH, ''),
+          accent: accent,
+          evenShort: true,
+        ) ??
+        _guess(short);
+  }
+
   String? _guess(String word) {
     final guesser = this.guesser;
     if (guesser == null) return null;
-    final bare = _bare(word);
-    final lower = bare.toLowerCase();
+    final plain = bare(word);
+    final lower = plain.toLowerCase();
     // A shouted name sounds like the name.
     return _compound(lower) ??
         guesser.guess(
-          bare.length > 1 && bare == bare.toUpperCase()
+          plain.length > 1 && plain == plain.toUpperCase()
               ? EnglishDictionary.capitalise(lower)
-              : bare,
+              : plain,
         );
   }
 
@@ -233,7 +306,7 @@ class EnglishPronouncer {
   }
 
   /// [word] in plain letters: Tōkyō and café become Tokyo and cafe.
-  static String _bare(String word) => unorm
+  static String bare(String word) => unorm
       .nfkd(word)
       .replaceAll(_marks, '')
       .replaceAllMapped(_joined, (match) => _plain[match[0]]!);
@@ -259,6 +332,8 @@ class EnglishPronouncer {
     final pieces = <_Piece>[];
     final tokens = _token.allMatches(text).toList();
     var quoteOpens = true;
+    // Whether a straight quote was opened and not closed yet.
+    var isOpen = false;
     for (var i = 0; i < tokens.length; i++) {
       final token = tokens[i];
       final value = token[0]!;
@@ -291,6 +366,7 @@ class EnglishPronouncer {
       } else if (token.namedGroup('space') != null) {
         pieces.add(_Piece.symbols(' '));
         quoteOpens = true;
+        if (value.contains('\n')) isOpen = false;
       } else {
         final spaced =
             i > 0 &&
@@ -352,7 +428,11 @@ class EnglishPronouncer {
           _ => '',
         };
         pieces.add(_Piece.symbols(symbols));
-        quoteOpens = '“(—'.contains(symbols) && symbols.isNotEmpty;
+        if (value == '"') isOpen = symbols == '“';
+        // After a dash one opens, unless it closes "To—".
+        quoteOpens =
+            '“('.contains(symbols) && symbols.isNotEmpty ||
+            symbols == '—' && !isOpen;
       }
     }
     return pieces;
@@ -437,8 +517,8 @@ class EnglishPronouncer {
       if (head != null) return '$head$tail';
     }
     // Tōkyō and café are found as Tokyo and cafe.
-    final bare = _bare(word);
-    return bare == word || bare.isEmpty ? null : _word(bare, next);
+    final plain = bare(word);
+    return plain == word || plain.isEmpty ? null : _word(plain, next);
   }
 
   String? _plainWord(String word, _Next next) {

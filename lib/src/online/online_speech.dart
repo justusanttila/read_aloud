@@ -90,6 +90,9 @@ class OnlineSpeech implements SpeechMaker {
       text.length <= min(model.maxCharacters ?? _longestPiece, _longestPiece);
 
   @override
+  String soundOf(String text, {required String voice}) => text;
+
+  @override
   Future<SpeechAudio?> speak(
     String text, {
     required String voice,

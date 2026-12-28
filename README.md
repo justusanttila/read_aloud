@@ -53,6 +53,19 @@ The rests at full stops, ellipses, dashes and paragraphs are set in
 `lib/src/rests.dart`, as the models rest about as long at each. `pauses` makes
 them all longer or shorter.
 
+Novels put """stacked quotes""" around what several people say at once, or
+write "(4 people)" beside usual ones, which isn't read out. Given
+a `crowd`, which `crowdFor(voices, narrator)` chooses, up to three voices read
+that together, and the narrator reads the rest. Each voice is made by itself,
+so a service is paid for each.
+
+Words the dictionary lacks are guessed. An app can do better with a language
+model: `unknownWordsIn` finds them, `readingInstructions` and `askForReadings`
+make the question, and `readingsFrom` takes from the answer what Kokoro can
+say. The app makes the call and keeps the result, and hands it to the
+pronouncers in a `WordReadings`, which they follow as it changes.
+`readingOfRespelling` reads what a person wrote, as "shee-roh-GAH-nay".
+
 Supertonic refines its sound in steps, 5 unless `read` is given another number
 of `steps`: more take longer and sound cleaner. Kokoro has none.
 

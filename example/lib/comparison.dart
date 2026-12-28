@@ -236,6 +236,7 @@ class Comparison extends ChangeNotifier {
         speed: side.speed,
         steps: side.steps,
         pauses: pauses,
+        crowd: crowdFor(side.model.voices, side.voice),
       ),
       onMade: (sentence) {
         side

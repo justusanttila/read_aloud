@@ -139,6 +139,10 @@ class _Remembering implements SpeechMaker {
       _maker.fits(text, voice: voice);
 
   @override
+  String soundOf(String text, {required String voice}) =>
+      _maker.soundOf(text, voice: voice);
+
+  @override
   Future<SpeechAudio?> speak(
     String text, {
     required String voice,
@@ -147,7 +151,8 @@ class _Remembering implements SpeechMaker {
   }) {
     Future<SpeechAudio?> make() =>
         _maker.speak(text, voice: voice, speed: speed, steps: steps);
-    return _memory._get((_name, voice, hasSpeed ? speed : 1, steps, text), () {
+    final sound = soundOf(text, voice: voice);
+    return _memory._get((_name, voice, hasSpeed ? speed : 1, steps, sound), () {
       final line = _line;
       return line == null ? make() : line.run(make);
     });

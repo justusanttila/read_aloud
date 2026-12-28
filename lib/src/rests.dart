@@ -99,6 +99,8 @@ double restAfter(
   if (mark == Rest.ellipsis && _lowercase.hasMatch(text.substring(piece.end))) {
     mark = Rest.hesitation;
   }
+  // "Yes!" they shouted.
+  if (!endsSentence && mark == Rest.sentence) mark = Rest.comma;
   final seconds = mark?.seconds ?? 0;
   if (!endsSentence) return max(seconds, _cut);
   final rest = max(seconds, Rest.sentence.seconds);

@@ -48,6 +48,27 @@ void main() {
     expect(rests('He was... late'), [Rest.hesitation]);
   });
 
+  test('a wide gap between words is a rest, one after a mark is not', () {
+    List<String> parts(String text) => [
+      for (final part in cutAtGaps(text, TextSentence(0, text.length)))
+        part.of(text),
+    ];
+    const heading =
+        'Day 37\u3000Noon\u3000\u3000Omui Town    “Front\u00a0Gate”';
+    expect(parts(heading), [
+      'Day 37',
+      'Noon',
+      'Omui Town',
+      '“Front\u00a0Gate”',
+    ]);
+    expect(
+      restAfter(heading, const TextSentence(0, 6), endsSentence: false),
+      Rest.gap.seconds,
+    );
+    const typed = 'He left.  She stayed,  though.';
+    expect(parts(typed), [typed]);
+  });
+
   test('an ellipsis and a paragraph rest longer than a full stop', () {
     double rest(String text, {bool sentence = true, bool paragraph = false}) =>
         restAfter(

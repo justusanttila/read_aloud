@@ -30,4 +30,16 @@ What he wanted to tell her, and what he would go on wanting to tell her for the 
 Kael'thir, the last of the half-elf kings, lifted the obsidian blade of Vorngard and spoke the names of the fallen: Ysolde, Tamriel, Hoshigami Ren and little Mirabeth.
 
 "Aldric!" Rin shouted across the hall of the Guildmaster. "Shirogane's army has crossed the Elvaryn. We have to warn Lady Seraphine before they reach Tōkarin Pass!"''',
+  'Sound effects': '''
+"Ufufufufufu..." Mirei hid her smile behind her fan. "You really came alone?"
+
+"Kukuku. Fool!" The demon threw back his head. "Gahahaha! Hahahaha!"
+
+"Hehehe, got you," whispered the goblin. "Hihihi!"
+
+"Kyaaaa!" BOOOOM! The gate burst open, and the ground went gogogogo beneath their feet.
+
+"W-What was that?" Her heart was pounding, doki doki, doki doki. "Shhhh. Hmmmm... Nooooo!"
+
+"Ohohoho! How amusing." Pachi pachi pachi. Someone was clapping. "Fufu." Grrrr, went the wolf.''',
 };

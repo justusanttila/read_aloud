@@ -78,10 +78,10 @@ class SideCard extends StatelessWidget {
             if (model.hasSpeed)
               SliderSetting(
                 label: 'Speed',
-                value: side.speed,
-                min: 0.5,
-                max: 2,
-                divisions: 30,
+                value: side.speed.clamp(model.slowest, model.fastest),
+                min: model.slowest,
+                max: model.fastest,
+                divisions: ((model.fastest - model.slowest) * 20).round(),
                 shown: asTimes(side.speed, 2),
                 onChanged: comparison.busy
                     ? null

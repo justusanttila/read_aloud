@@ -24,6 +24,10 @@ class OnnxNeuralRuntime implements NeuralRuntime {
   @override
   Future<Tensor> integers(Int64List values, List<int> shape) async =>
       _OnnxTensor(await OrtValue.fromList(values, shape));
+
+  @override
+  Future<Tensor> flags(List<bool> values, List<int> shape) async =>
+      _OnnxTensor(await OrtValue.fromList(values, shape));
 }
 
 class _OnnxModel implements NeuralModel {

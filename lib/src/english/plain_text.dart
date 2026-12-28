@@ -1,0 +1,159 @@
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
+
+import 'numbers.dart';
+
+final _unspoken = RegExp(
+  r'[\u{1f000}-\u{1faff}\u{2600}-\u{27bf}\u{2b00}-\u{2bff}\u{fe0f}\u{200d}'
+  r'*~〜～_\[\]{}|#<>•‣◦·♪]+',
+  unicode: true,
+);
+final _marked = RegExp(r'[\u{100}-\u{1eff}]', unicode: true);
+final _accents = RegExp(r'\p{M}', unicode: true);
+final _range = RegExp(r'(?<![\d,.-])(\d+)\s?[-–]\s?(\d+)(?![\d-]|[,.]\d)');
+final _number = RegExp(
+  r'(?<![\p{L}\d:.,-])([$€£¥]?)(\d{1,3}(?:,\d{3})+|\d+)((?:\.\d+)?)(\p{L}*)'
+  r'(?![\d:-]|[,.]\d)(?: (hundred|thousand|million|billion|trillion)\b)?',
+  unicode: true,
+);
+
+/// "Kyaaaa" and "Gwaaah", which are said in two breaths of the same sound:
+/// any other way to write them came out short, or as another word.
+final _scream = RegExp(
+  r'(a)a{2,}h*(?!\p{L})',
+  caseSensitive: false,
+  unicode: true,
+);
+final _stretched = RegExp(r'([aeiouyhwmrsz])\1{2,}', caseSensitive: false);
+
+/// "Ufufufu", "Hehehe" and "Kukuku". Written in one word the laughs came out
+/// as other words, or with sounds missing.
+final _laugh = RegExp(
+  r'(?<!\p{L})(?:'
+  r'(?:u-)?(u?)((?:fu){2,}|fu(?:[- ]fu){2,})|'
+  r'(gu|mu|ni|nu|o)?((?:he|hi){2,}|(?:ho|ku|ke|shi){3,}|ku(?:[- ]ku){2,})'
+  r')[uh]?(?!\p{L})',
+  caseSensitive: false,
+  unicode: true,
+);
+final _laughPart = RegExp('fu|he|hi|ho|ku|ke|shi', caseSensitive: false);
+
+/// How its parts are written for them to be said as in Japanese.
+const _laughs = {
+  'fu': 'foo', 'he': 'heh', 'hi': 'hee', 'ho': 'ho', 'ku': 'koo', //
+  'ke': 'keh', 'shi': 'shee',
+  'u': 'oo', 'gu': 'goo', 'mu': 'moo', 'ni': 'nee', 'nu': 'noo', 'o': 'oh',
+};
+
+/// No laugh goes on for longer, however long it is written.
+const _longestLaugh = 6;
+
+final _letter = RegExp(r'^\p{L}', unicode: true);
+
+/// Where a stretched "o" or "e" was most likely two of them, as in "Boooom"
+/// and "Eeeek", and not one, as in "Noooo" and "Yeees".
+final _twoOs = RegExp(
+  r'[mkdf]|sh|l(?!d)|n(?![\p{L}])',
+  caseSensitive: false,
+  unicode: true,
+);
+final _twoEs = RegExp(
+  r'[ktpdn]|(?!\p{L})',
+  caseSensitive: false,
+  unicode: true,
+);
+final _oosBefore = RegExp(r'[bhmwz]$', caseSensitive: false);
+
+/// "W-What": the letter alone would be read out by its name.
+final _stutter = RegExp(
+  r'(?<![\p{L}\d-])(?:([\p{L}]|[CSTWcstw]h)-)+(?=\1)(?=\p{L})',
+  caseSensitive: false,
+  unicode: true,
+);
+
+const _currencies = {
+  r'$': ('dollar', 'dollars'), '€': ('euro', 'euros'), //
+  '£': ('pound', 'pounds'), '¥': ('yen', 'yen'),
+};
+
+/// [text] in letters, words and marks that a model which reads plain text can
+/// be expected to know: numbers and signs as words, straight quotation marks,
+/// no accents and nothing that isn't read out. What the model makes of the
+/// marks that are left is up to its engine.
+String plainText(String text) => text
+    .replaceAll(RegExp('[“”„‟«»″]'), '"')
+    .replaceAll(RegExp('[‘’‚‛′´`]'), "'")
+    .replaceAll(RegExp('[‐‑‒]'), '-')
+    .replaceAllMapped(
+      _marked,
+      (match) => unorm.nfd(match[0]!).replaceAll(_accents, ''),
+    )
+    .replaceAll(_unspoken, ' ')
+    .replaceAllMapped(_range, (match) {
+      final (from, to) = (BigInt.parse(match[1]!), BigInt.parse(match[2]!));
+      return '${match[1]}${from < to ? ' to ' : ' '}${match[2]}';
+    })
+    .replaceAllMapped(_number, _spoken)
+    .replaceAllMapped(_laugh, _laughed)
+    .replaceAllMapped(_scream, (match) => '${match[1]}a-aah')
+    .replaceAllMapped(_stretched, _shortened)
+    .replaceAll(_stutter, '')
+    .replaceAll('@', ' at ')
+    .replaceAll('%', ' percent')
+    .replaceAll('&', ' and ')
+    .replaceAll('+', ' plus ')
+    .replaceAll('=', ' equals ');
+
+String _laughed(Match match) {
+  final start = (match[1] ?? match[3] ?? '').toLowerCase();
+  final parts = _laughPart.allMatches(match[2] ?? match[4]!);
+  final laugh = [
+    ?_laughs[start],
+    for (final part in parts.take(_longestLaugh))
+      _laughs[part[0]!.toLowerCase()]!,
+  ].join('-');
+  final first = match[0]![0];
+  return first == first.toUpperCase()
+      ? laugh[0].toUpperCase() + laugh.substring(1)
+      : laugh;
+}
+
+/// A sound written long, as briefly as the word is written otherwise.
+String _shortened(Match match) {
+  final letter = match[1]!;
+  final before = match.input.substring(0, match.start);
+  final two = switch (letter.toLowerCase()) {
+    'o' =>
+      _twoOs.matchAsPrefix(match.input, match.end) != null ||
+          !_letter.hasMatch(match.input.substring(match.end)) &&
+              _oosBefore.hasMatch(before),
+    'e' => _twoEs.matchAsPrefix(match.input, match.end) != null,
+    // "Hmm", "Shh", "Grr", "Pss" and "Zzz".
+    'a' || 'i' || 'u' || 'y' || 'w' => false,
+    _ => true,
+  };
+  return two ? letter + letter.toLowerCase() : letter;
+}
+
+/// [text] starting and ending like a sentence, as the models were taught.
+String asSentence(String text) {
+  if (text.isEmpty) return text;
+  final result = text[0].toUpperCase() + text.substring(1);
+  return RegExp(r'[\p{L}\p{N}]$', unicode: true).hasMatch(result)
+      ? '$result.'
+      : result;
+}
+
+String _spoken(Match match) {
+  final words = numberWords('${match[2]}${match[3]}${match[4]}');
+  if (words == null) return match[0]!;
+  final scale = match[5];
+  final currency = _currencies[match[1]];
+  return [
+    ...words,
+    ?scale,
+    if (currency != null)
+      match[2] == '1' && match[3]!.isEmpty && scale == null
+          ? currency.$1
+          : currency.$2,
+  ].join(' ');
+}

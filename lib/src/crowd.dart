@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'frames.dart';
 import 'speech_engine.dart';
 
 /// Something several people say at once, by its place in the text.
@@ -133,10 +134,13 @@ List<CrowdLine> crowdLinesIn(String text) {
   return lines;
 }
 
-/// Kokoro's clearest voices that sound least alike, for each accent.
-const _kokoroCrowds = [
+/// The clearest voices of Kokoro and Phonon that sound least alike, for each
+/// accent: American, then British.
+const _crowds = [
+  ['trevor', 'harper', 'easton', 'zoey'],
   ['am_michael', 'af_bella', 'am_fenrir', 'af_sarah'],
   ['bm_george', 'bf_emma', 'bm_fable', 'bf_isabella'],
+  ['hugh', 'pippa', 'alfie', 'maeve'],
 ];
 
 /// The voices among [voices] to read what several people say at once with,
@@ -146,9 +150,12 @@ List<String> crowdFor(List<SpeechVoice> voices, String narrator) {
     for (final voice in voices)
       if (voice.id != narrator) voice.id,
   ];
-  final accents = narrator.startsWith('b')
-      ? _kokoroCrowds.reversed
-      : _kokoroCrowds;
+  final isBritish = voices.any(
+    (voice) => voice.id == narrator && voice.name.contains('UK '),
+  );
+  final accents = isBritish || narrator.startsWith(RegExp('b[fm]_'))
+      ? _crowds.reversed
+      : _crowds;
   for (final crowd in accents) {
     final known = crowd.where(others.contains).take(_mostVoices).toList();
     if (known.length == _mostVoices) return known;
@@ -187,7 +194,7 @@ SpeechAudio together(List<SpeechAudio> voices) {
   final usual = loudness.reduce((a, b) => a + b) / voices.length;
   for (final (i, voice) in voices.indexed) {
     if (loudness[i] == 0) continue;
-    final samples = _lasting(voice.samples, length, rate);
+    final samples = lasting(voice.samples, length, rate);
     final gain = usual / loudness[i] / sqrt(voices.length);
     final from = late(i);
     for (var at = 0; at < samples.length; at++) {
@@ -212,45 +219,4 @@ double _loudness(Float32List samples) {
     sum += sample * sample;
   }
   return samples.isEmpty ? 0 : sqrt(sum / samples.length);
-}
-
-/// [samples] made [length] long at the same pitch: short overlapping pieces
-/// are laid closer together or further apart, each taken from where it best
-/// goes on from the one before.
-Float32List _lasting(Float32List samples, int length, int rate) {
-  final step = rate ~/ 50;
-  final reach = rate ~/ 100;
-  if (samples.length == length || samples.length < 4 * step || length < step) {
-    return Float32List(length)
-      ..setRange(0, min(length, samples.length), samples);
-  }
-  final made = Float32List(length);
-  double at(int index) => index < samples.length ? samples[index] : 0;
-  made.setRange(0, step, samples);
-  // Where the sound would go on by itself after the last piece.
-  var next = step;
-  for (var to = step; to < length; to += step) {
-    final wanted = to * samples.length ~/ length;
-    var from = wanted;
-    var best = double.negativeInfinity;
-    for (var i = max(0, wanted - reach); i <= wanted + reach; i += 2) {
-      var alike = 0.0;
-      var power = 1e-9;
-      for (var j = 0; j < step; j += 4) {
-        alike += at(i + j) * at(next + j);
-        power += at(i + j) * at(i + j);
-      }
-      final score = alike / sqrt(power);
-      if (score > best) {
-        best = score;
-        from = i;
-      }
-    }
-    for (var j = 0; j < step && to + j < length; j++) {
-      final share = j / step;
-      made[to + j] = at(next + j) * (1 - share) + at(from + j) * share;
-    }
-    next = from + step;
-  }
-  return made;
 }

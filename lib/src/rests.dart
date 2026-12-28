@@ -13,6 +13,9 @@ enum Rest {
   dash(0.38),
   sentence(0.42),
 
+  /// A wide gap between words, as in "Day 3    Noon    The gate".
+  gap(0.42),
+
   /// An ellipsis the sentence goes on after.
   hesitation(0.5),
   ellipsis(0.7);
@@ -29,8 +32,18 @@ const _paragraph = 0.25;
 const _cut = 0.2;
 
 final _marks = RegExp(
-  '(?<dots>\\.{2,}|…+)|(?<dash>[—―]|--)|(?<end>[.!?。！？]+)|(?<colon>[;:])|,',
+  '(?<dots>\\.{2,}|…+)|(?<dash>[—―]|--|(?<=\\s)[–-](?=\\s))|(?<end>[.!?。！？]+)|(?<colon>[;:])|,',
 );
+
+/// Several spaces between two words of a line, or a wide one. After a mark
+/// they only set apart what the mark already does.
+final _gap = RegExp(
+  '(?<=[\\p{L}\\p{N}][”"’\'»)\\]」』]*)'
+  '(?:[^\\S\\r\\n]*[\\t\u2002\u2003\u3000][^\\S\\r\\n]*|[^\\S\\r\\n]{2,})'
+  '(?=[“"‘\'«(\\[「『]*[\\p{L}\\p{N}])',
+  unicode: true,
+);
+final _word = RegExp(r'[\p{L}\p{N}]', unicode: true);
 final _closing = RegExp('[”"’\'»)\\]」』]*');
 final _lowercase = RegExp(r'^[^\S\r\n]*\p{Ll}', unicode: true);
 
@@ -68,14 +81,34 @@ List<(int, Rest)> restsIn(String text) {
   return rests;
 }
 
-/// Cuts the sentence at [sentence] after each ellipsis in it.
-List<TextSentence> cutAtEllipses(String text, TextSentence sentence) {
+/// Cuts the sentence at [sentence] at each wide gap in it. The models read a
+/// gap like any other space, and don't always rest at a comma put there.
+List<TextSentence> cutAtGaps(String text, TextSentence sentence) {
+  final pieces = <TextSentence>[];
+  var start = sentence.start;
+  for (final gap in _gap.allMatches(sentence.of(text))) {
+    pieces.add(TextSentence(start, sentence.start + gap.start));
+    start = sentence.start + gap.end;
+  }
+  return [
+    ...pieces,
+    TextSentence(start, sentence.end, endsParagraph: sentence.endsParagraph),
+  ];
+}
+
+/// Cuts the sentence at [sentence] after each ellipsis, dash, semicolon and
+/// colon in it. The models run straight through many of them. Where they do
+/// rest they clip the word before and hurry on, and silence put there sounds
+/// like an abrupt stop; read by itself, the part ends as speech does.
+List<TextSentence> cutAtPauses(String text, TextSentence sentence) {
   final pieces = <TextSentence>[];
   var start = sentence.start;
   for (final (at, rest) in restsIn(sentence.of(text))) {
     final end = sentence.start + at;
     if (end == sentence.end) break;
-    if (rest != Rest.ellipsis && rest != Rest.hesitation) continue;
+    if (rest == Rest.comma || rest == Rest.sentence) continue;
+    // One before the first word has nothing to rest after.
+    if (!_word.hasMatch(text.substring(start, end))) continue;
     pieces.add(TextSentence(start, end));
     start = end + (text.length - end - text.substring(end).trimLeft().length);
   }
@@ -84,6 +117,12 @@ List<TextSentence> cutAtEllipses(String text, TextSentence sentence) {
     TextSentence(start, sentence.end, endsParagraph: sentence.endsParagraph),
   ];
 }
+
+final _lastDash = RegExp(r'\s*(?:[—―]|--|\s[–-])$');
+
+/// [part] of a sentence with a comma for the dash it was cut at, so that the
+/// voice stays up for what follows. It would break off at a dash.
+String withoutLastDash(String part) => part.replaceFirst(_lastDash, ',');
 
 /// How long the voice rests after [piece] of [text], which was read in one
 /// go, in seconds.
@@ -102,6 +141,7 @@ double restAfter(
   // "Yes!" they shouted.
   if (!endsSentence && mark == Rest.sentence) mark = Rest.comma;
   final seconds = mark?.seconds ?? 0;
+  if (_gap.matchAsPrefix(text, piece.end) != null) return Rest.gap.seconds;
   if (!endsSentence) return max(seconds, _cut);
   final rest = max(seconds, Rest.sentence.seconds);
   return piece.endsParagraph ? rest + _paragraph : rest;

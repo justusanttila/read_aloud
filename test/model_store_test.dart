@@ -146,6 +146,7 @@ void main() {
     );
     await store.delete(phonon);
     expect(await added.exists(), isTrue);
+    expect(await store.hasVoice(phonon, 'own-1'), isTrue);
 
     for (final wrong in [
       voice('[1,512,3]', 1024),

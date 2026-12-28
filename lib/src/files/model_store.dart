@@ -214,6 +214,10 @@ class ModelStore {
     if (await file.exists()) await file.delete();
   }
 
+  /// Whether [addVoice] put the voice [id] on this device.
+  Future<bool> hasVoice(SpeechModel model, String id) =>
+      _voice(model, id).exists();
+
   File _voice(SpeechModel model, String id) =>
       File(p.join(root.path, model.directory, 'voices', '$id.safetensors'));
 

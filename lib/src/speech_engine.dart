@@ -50,8 +50,8 @@ abstract class SpeechMaker {
   /// Longer text has to be cut before [speak].
   bool fits(String text, {required String voice});
 
-  /// Whether the voice stops at an ellipsis and a dash. One that runs on is
-  /// given the text up to them alone, so that there is a rest.
+  /// Whether the voice stops at an ellipsis, a dash and a semicolon. One that
+  /// runs on is given the text up to them alone, so that there is a rest.
   bool get stopsAtEllipsis;
 
   /// What [voice] is given to read for [text]: other sounds for a word are

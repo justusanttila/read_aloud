@@ -96,18 +96,17 @@ List<TextSentence> cutAtGaps(String text, TextSentence sentence) {
   ];
 }
 
-/// Cuts the sentence at [sentence] after each ellipsis and dash in it. The
-/// models run straight through many of them, and where they do rest, more
-/// silence sounds like a gap in the middle of a word said on.
+/// Cuts the sentence at [sentence] after each ellipsis, dash, semicolon and
+/// colon in it. The models run straight through many of them. Where they do
+/// rest they clip the word before and hurry on, and silence put there sounds
+/// like an abrupt stop; read by itself, the part ends as speech does.
 List<TextSentence> cutAtPauses(String text, TextSentence sentence) {
   final pieces = <TextSentence>[];
   var start = sentence.start;
   for (final (at, rest) in restsIn(sentence.of(text))) {
     final end = sentence.start + at;
     if (end == sentence.end) break;
-    if (rest != Rest.ellipsis && rest != Rest.hesitation && rest != Rest.dash) {
-      continue;
-    }
+    if (rest == Rest.comma || rest == Rest.sentence) continue;
     // One before the first word has nothing to rest after.
     if (!_word.hasMatch(text.substring(start, end))) continue;
     pieces.add(TextSentence(start, end));

@@ -83,6 +83,20 @@ void main() {
     },
   );
 
+  test('the part before a semicolon or a colon is read by itself', () async {
+    final engine = _Engine();
+    await SpeechReader(engine)
+        .read('Never ask him; he did it. One way: run. It is 3:50.', voice: 'v')
+        .toList();
+    expect(engine.read, [
+      'Never ask him;',
+      'he did it.',
+      'One way:',
+      'run.',
+      'It is 3:50.',
+    ]);
+  });
+
   test('a line set apart with wide gaps is read piece by piece', () async {
     const text = 'Day 37\u3000Noon\u3000\u3000Omui Town\nEight.';
     final engine = _Engine()..stopsAtEllipsis = true;

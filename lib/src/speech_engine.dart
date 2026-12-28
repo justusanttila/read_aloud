@@ -54,6 +54,10 @@ abstract class SpeechMaker {
   /// text up to it alone, so that there is a rest.
   bool get stopsAtEllipsis;
 
+  /// What [voice] is given to read for [text]: other sounds for a word are
+  /// other audio, though the text is the same.
+  String soundOf(String text, {required String voice});
+
   /// Makes the audio of one sentence, or null when nothing in it can be read
   /// aloud. A [speed] of 1 is the model's normal pace, and the only one of a
   /// model without [hasSpeed]. [steps] is how many times a model that refines
@@ -121,6 +125,9 @@ abstract class SpeechEngine implements SpeechMaker {
 
   @override
   bool get hasSpeed => model.hasSpeed;
+
+  @override
+  String soundOf(String text, {required String voice}) => text;
 
   /// Frees the model's memory. The engine can't be used afterwards.
   Future<void> close();

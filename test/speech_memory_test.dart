@@ -19,6 +19,9 @@ class _Maker implements SpeechMaker {
   bool fits(String text, {required String voice}) => true;
 
   @override
+  String soundOf(String text, {required String voice}) => text;
+
+  @override
   Future<SpeechAudio?> speak(
     String text, {
     required String voice,

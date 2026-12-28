@@ -58,6 +58,9 @@ class KokoroEngine extends SpeechEngine {
   bool fits(String text, {required String voice}) =>
       _symbols(text, voice).runes.length <= kokoroMaxSymbols;
 
+  @override
+  String soundOf(String text, {required String voice}) => _symbols(text, voice);
+
   String _symbols(String text, String voice) {
     final accent = model.voices.firstWhere((v) => v.id == voice).accent;
     final pronouncer = _pronouncers[accent];

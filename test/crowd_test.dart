@@ -68,6 +68,49 @@ void main() {
     expect(lines('""Go! Now!""\n""Yes!""'), ['2 ""Go! Now!""', '2 ""Yes!""']);
   });
 
+  test('a number of speakers beside a line makes it a crowd', () {
+    expect(lines('"Yes!" (4 people) "No!"'), ['3 "Yes!"']);
+    expect(lines('“Yes!”(x2)'), ['2 “Yes!”']);
+    expect(lines('He rose. "Go!" (Five voices in unison)'), ['3 "Go!"']);
+    expect(lines('(Two people) "Go!" he heard.'), ['2 "Go!"']);
+    expect(lines('"Who?" "Us! (×4)"'), ['3 "Us! (×4)"']);
+    expect(lines('""We!"" (both speaking at once) “Oh.”'), isNotEmpty);
+    expect(lines('"Yes!" (4)\n"No!"'), ['3 "Yes!"']);
+    expect(lines('"A!" (3 people) "B!" (2 people)'), ['3 "A!"', '2 "B!"']);
+  });
+
+  test('other words in brackets are a part of the story', () {
+    for (final other in [
+      'four days later',
+      '1 person',
+      '1999',
+      'two men ran',
+    ]) {
+      expect(lines('"Yes!" ($other)'), isEmpty, reason: other);
+    }
+    expect(lines('He counted (4 people) and left.'), isEmpty);
+  });
+
+  test('the number of speakers is not read out', () async {
+    Future<(List<String>, List<SpokenSentence>)> read(String text) async {
+      final choir = _Choir();
+      final read = await SpeechReader(
+        choir,
+      ).read(text, voice: 'n', crowd: ['aa', 'bbb']).toList();
+      return (choir.said, read);
+    }
+
+    final (after, spoken) = await read('"Yes!" (4 people)\nHe sat.');
+    expect(after, ['aa: "Yes!"', 'bbb: "Yes!"', 'n: He sat.']);
+    expect(spoken[0].pauseAfter, spoken[1].pauseAfter, reason: 'paragraph');
+    final (told, _) = await read('"Yes!" (4 people) they said. He sat.');
+    expect(told, ['aa: "Yes!"', 'bbb: "Yes!"', 'n: they said. He sat.']);
+    final (before, _) = await read('(4 people) "Yes!"');
+    expect(before, ['aa: "Yes!"', 'bbb: "Yes!"']);
+    final (inside, _) = await read('"Yes! (x4)"');
+    expect(inside, ['aa: "Yes!', 'bbb: "Yes!']);
+  });
+
   test('one speaker, two in turn or a slip is no crowd', () {
     expect(lines('"Yes!" "No!" “Oh?” “Well.”'), isEmpty);
     expect(lines('""Yes!" he said.'), isEmpty);

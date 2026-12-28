@@ -53,7 +53,8 @@ The rests at full stops, ellipses, dashes and paragraphs are set in
 `lib/src/rests.dart`, as the models rest about as long at each. `pauses` makes
 them all longer or shorter.
 
-Novels put """stacked quotes""" around what several people say at once. Given
+Novels put """stacked quotes""" around what several people say at once, or
+write "(4 people)" beside usual ones, which isn't read out. Given
 a `crowd`, which `crowdFor(voices, narrator)` chooses, up to three voices read
 that together, and the narrator reads the rest. Each voice is made by itself,
 so a service is paid for each.

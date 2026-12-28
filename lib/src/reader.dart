@@ -51,8 +51,9 @@ class SpeechReader {
   /// [pauses] makes the rests at full stops, ellipses, dashes and paragraphs
   /// longer or shorter; 1 is the usual length.
   ///
-  /// The voices in [crowd] together read what stands in stacked quotes, which
-  /// several people say at once ([crowdFor] chooses them). Without any,
+  /// The voices in [crowd] together read what several people say at once: what
+  /// stands in stacked quotes or beside "(4 people)", which is left out
+  /// ([crowdFor] chooses them). Without any,
   /// [voice] reads that too.
   ///
   /// It starts at [from], and the sentences say where they are in all of
@@ -164,6 +165,7 @@ List<(TextSentence, int voices)> _bySpeakers(
       for (final sentence in joinShort(text, sentences, fits)) (sentence, 1),
     ];
   }
+  final notes = [for (final crowd in crowds) ?crowd.note];
   final parts = <(TextSentence, int voices)>[];
   final told = <TextSentence>[];
   void tell() {
@@ -178,7 +180,7 @@ List<(TextSentence, int voices)> _bySpeakers(
       final from = start + piece.length - piece.trimLeft().length;
       final to = start + piece.trimRight().length;
       start = end;
-      if (to <= from) return;
+      if (!_hasWords.hasMatch(piece)) return;
       final part = TextSentence(
         from,
         to,
@@ -192,21 +194,45 @@ List<(TextSentence, int voices)> _bySpeakers(
       }
     }
 
+    void tellTo(int end) {
+      for (final note in notes) {
+        if (note.end <= start || note.start >= end) continue;
+        if (note.start > start) add(note.start, 1);
+        start = min(note.end, sentence.end);
+      }
+      if (start < end) add(end, 1);
+    }
+
     for (final crowd in crowds) {
       if (crowd.end <= start || crowd.start >= sentence.end) continue;
-      if (crowd.start > start) add(crowd.start, 1);
+      if (crowd.start > start) tellTo(crowd.start);
       var end = min(crowd.end, sentence.end);
       // A full stop after the quotes is no sentence of its own.
       if (!_hasWords.hasMatch(text.substring(end, sentence.end))) {
         end = sentence.end;
       }
-      add(end, crowd.voices);
+      if (crowd.note case final note? when note.start < end) {
+        if (note.start > start) add(note.start, crowd.voices);
+        start = max(start, min(note.end, end));
+      }
+      if (start < end) add(end, crowd.voices);
     }
-    if (start < sentence.end) add(sentence.end, 1);
+    if (start < sentence.end) tellTo(sentence.end);
+    // What ended the paragraph may have been left out.
+    if (sentence.endsParagraph) {
+      if (told.isNotEmpty) {
+        told.last = _endingParagraph(told.last);
+      } else if (parts.isNotEmpty) {
+        parts.last = (_endingParagraph(parts.last.$1), parts.last.$2);
+      }
+    }
   }
   tell();
   return parts;
 }
+
+TextSentence _endingParagraph(TextSentence part) =>
+    TextSentence(part.start, part.end, endsParagraph: true);
 
 /// The quiet left on each side of the voice. It counts as part of the rest.
 const _edge = Duration(milliseconds: 40);

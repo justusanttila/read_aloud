@@ -344,6 +344,16 @@ void main() {
       'BOoM! Woosh, eek, yes, hmm, so long.',
     );
     expect(
+      phononText('Ufufufu. "Hehehe!" Fu fu fu, kukuku, nihihi, ohohoho'),
+      'Oo-foo-foo-foo. "Heh-heh-heh!" Foo-foo-foo, koo-koo-koo, '
+      'nee-hee-hee, oh-ho-ho-ho.',
+    );
+    expect(phononText('U${'fu' * 20}!'), 'Oo${'-foo' * 6}!');
+    expect(
+      phononText('He heard the hi-hi of a cuckoo. Hahaha! Hohenheim, Fuji'),
+      'He heard the hi-hi of a cuckoo. Hahaha! Hohenheim, Fuji.',
+    );
+    expect(
       phononText('W-What? Th-th-that, I-I... a T-shirt, re-read'),
       'What? that, I. a T-shirt, re-read.',
     );

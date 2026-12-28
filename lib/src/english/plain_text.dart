@@ -25,6 +25,28 @@ final _scream = RegExp(
 );
 final _stretched = RegExp(r'([aeiouyhwmrsz])\1{2,}', caseSensitive: false);
 
+/// "Ufufufu", "Hehehe" and "Kukuku". Written in one word the laughs came out
+/// as other words, or with sounds missing.
+final _laugh = RegExp(
+  r'(?<!\p{L})(?:'
+  r'(?:u-)?(u?)((?:fu){2,}|fu(?:[- ]fu){2,})|'
+  r'(gu|mu|ni|nu|o)?((?:he|hi){2,}|(?:ho|ku|ke|shi){3,}|ku(?:[- ]ku){2,})'
+  r')[uh]?(?!\p{L})',
+  caseSensitive: false,
+  unicode: true,
+);
+final _laughPart = RegExp('fu|he|hi|ho|ku|ke|shi', caseSensitive: false);
+
+/// How its parts are written for them to be said as in Japanese.
+const _laughs = {
+  'fu': 'foo', 'he': 'heh', 'hi': 'hee', 'ho': 'ho', 'ku': 'koo', //
+  'ke': 'keh', 'shi': 'shee',
+  'u': 'oo', 'gu': 'goo', 'mu': 'moo', 'ni': 'nee', 'nu': 'noo', 'o': 'oh',
+};
+
+/// No laugh goes on for longer, however long it is written.
+const _longestLaugh = 6;
+
 final _letter = RegExp(r'^\p{L}', unicode: true);
 
 /// Where a stretched "o" or "e" was most likely two of them, as in "Boooom"
@@ -71,6 +93,7 @@ String plainText(String text) => text
       return '${match[1]}${from < to ? ' to ' : ' '}${match[2]}';
     })
     .replaceAllMapped(_number, _spoken)
+    .replaceAllMapped(_laugh, _laughed)
     .replaceAllMapped(_scream, (match) => '${match[1]}a-aah')
     .replaceAllMapped(_stretched, _shortened)
     .replaceAll(_stutter, '')
@@ -79,6 +102,20 @@ String plainText(String text) => text
     .replaceAll('&', ' and ')
     .replaceAll('+', ' plus ')
     .replaceAll('=', ' equals ');
+
+String _laughed(Match match) {
+  final start = (match[1] ?? match[3] ?? '').toLowerCase();
+  final parts = _laughPart.allMatches(match[2] ?? match[4]!);
+  final laugh = [
+    ?_laughs[start],
+    for (final part in parts.take(_longestLaugh))
+      _laughs[part[0]!.toLowerCase()]!,
+  ].join('-');
+  final first = match[0]![0];
+  return first == first.toUpperCase()
+      ? laugh[0].toUpperCase() + laugh.substring(1)
+      : laugh;
+}
 
 /// A sound written long, as briefly as the word is written otherwise.
 String _shortened(Match match) {

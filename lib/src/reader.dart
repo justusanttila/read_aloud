@@ -1,9 +1,9 @@
 import 'dart:collection';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'crowd.dart';
 import 'english/sentences.dart';
+import 'frames.dart';
 import 'rests.dart';
 import 'speech_engine.dart';
 
@@ -103,7 +103,7 @@ class SpeechReader {
         speed: speed,
         steps: steps,
       );
-      return audio == null ? null : _withoutSilence(audio);
+      return audio == null ? null : withoutSilence(audio);
     }
 
     Future<(SpeechAudio?, Duration)> make(TextSentence piece, int count) async {
@@ -236,32 +236,11 @@ List<(TextSentence, int voices)> _bySpeakers(
 TextSentence _endingParagraph(TextSentence part) =>
     TextSentence(part.start, part.end, endsParagraph: true);
 
-/// The quiet left on each side of the voice. It counts as part of the rest.
-const _edge = Duration(milliseconds: 40);
-
 Duration _pause(double seconds) {
   final pause =
       Duration(
         microseconds: (seconds * Duration.microsecondsPerSecond).round(),
       ) -
-      _edge * 2;
+      silentEdge * 2;
   return pause.isNegative ? Duration.zero : pause;
-}
-
-/// The models leave different amounts of silence around a sentence. Without
-/// it the pauses are the same with every voice.
-SpeechAudio _withoutSilence(SpeechAudio audio) {
-  const quiet = 0.005;
-  final samples = audio.samples;
-  final margin =
-      audio.sampleRate * _edge.inMilliseconds ~/ Duration.millisecondsPerSecond;
-  final first = samples.indexWhere((sample) => sample.abs() > quiet);
-  if (first < 0) return audio;
-  final last = samples.lastIndexWhere((sample) => sample.abs() > quiet);
-  final from = first < margin ? 0 : first - margin;
-  final to = last + margin >= samples.length ? samples.length : last + margin;
-  return SpeechAudio(
-    Float32List.sublistView(samples, from, to),
-    audio.sampleRate,
-  );
 }

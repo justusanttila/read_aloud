@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import '../files/speech_model.dart';
 import '../frames.dart';
+import '../held.dart';
 import '../piece_tokenizer.dart';
 import '../runtime/neural_runtime.dart';
 import '../speech_engine.dart';
@@ -144,7 +145,9 @@ class PhononEngine extends SpeechEngine {
     required String voice,
     double speed = 1,
     int? steps,
-  }) async {
+  }) => speakHeld(text, (part) => _say(part, voice, speed));
+
+  Future<SpeechAudio?> _say(String text, String voice, double speed) async {
     final tidy = phononText(text);
     if (!tidy.contains(RegExp(r'[\p{L}\p{N}]', unicode: true))) return null;
     final heard = _voices[voice] ??= await _hear(voice);

@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'frames.dart';
 import 'speech_engine.dart';
 
 /// Something several people say at once, by its place in the text.
@@ -193,7 +194,7 @@ SpeechAudio together(List<SpeechAudio> voices) {
   final usual = loudness.reduce((a, b) => a + b) / voices.length;
   for (final (i, voice) in voices.indexed) {
     if (loudness[i] == 0) continue;
-    final samples = _lasting(voice.samples, length, rate);
+    final samples = lasting(voice.samples, length, rate);
     final gain = usual / loudness[i] / sqrt(voices.length);
     final from = late(i);
     for (var at = 0; at < samples.length; at++) {
@@ -218,45 +219,4 @@ double _loudness(Float32List samples) {
     sum += sample * sample;
   }
   return samples.isEmpty ? 0 : sqrt(sum / samples.length);
-}
-
-/// [samples] made [length] long at the same pitch: short overlapping pieces
-/// are laid closer together or further apart, each taken from where it best
-/// goes on from the one before.
-Float32List _lasting(Float32List samples, int length, int rate) {
-  final step = rate ~/ 50;
-  final reach = rate ~/ 100;
-  if (samples.length == length || samples.length < 4 * step || length < step) {
-    return Float32List(length)
-      ..setRange(0, min(length, samples.length), samples);
-  }
-  final made = Float32List(length);
-  double at(int index) => index < samples.length ? samples[index] : 0;
-  made.setRange(0, step, samples);
-  // Where the sound would go on by itself after the last piece.
-  var next = step;
-  for (var to = step; to < length; to += step) {
-    final wanted = to * samples.length ~/ length;
-    var from = wanted;
-    var best = double.negativeInfinity;
-    for (var i = max(0, wanted - reach); i <= wanted + reach; i += 2) {
-      var alike = 0.0;
-      var power = 1e-9;
-      for (var j = 0; j < step; j += 4) {
-        alike += at(i + j) * at(next + j);
-        power += at(i + j) * at(i + j);
-      }
-      final score = alike / sqrt(power);
-      if (score > best) {
-        best = score;
-        from = i;
-      }
-    }
-    for (var j = 0; j < step && to + j < length; j++) {
-      final share = j / step;
-      made[to + j] = at(next + j) * (1 - share) + at(from + j) * share;
-    }
-    next = from + step;
-  }
-  return made;
 }

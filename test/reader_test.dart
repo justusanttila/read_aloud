@@ -58,6 +58,31 @@ void main() {
     },
   );
 
+  test(
+    'a dash is stopped at, and the voice stays up for what follows',
+    () async {
+      const text = 'The sword—his father’s – was gone. “I—” A well-known one—';
+      final engine = _Engine();
+      final sentences = await SpeechReader(
+        engine,
+      ).read(text, voice: 'v').toList();
+      expect(engine.read.take(3), ['The sword,', 'his father’s,', 'was gone.']);
+      expect(engine.read.last, endsWith('A well-known one—'));
+      expect(
+        text.substring(sentences[0].start, sentences[0].end),
+        'The sword—',
+      );
+      expect(
+        sentences[0].pauseAfter,
+        greaterThan(sentences[2].pauseAfter * 0.8),
+      );
+
+      final other = _Engine()..stopsAtEllipsis = true;
+      await SpeechReader(other).read('He was late—again.', voice: 'v').toList();
+      expect(other.read, ['He was late—again.']);
+    },
+  );
+
   test('a line set apart with wide gaps is read piece by piece', () async {
     const text = 'Day 37\u3000Noon\u3000\u3000Omui Town\nEight.';
     final engine = _Engine()..stopsAtEllipsis = true;

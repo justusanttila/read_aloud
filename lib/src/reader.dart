@@ -88,14 +88,17 @@ class SpeechReader {
       ))
         for (final line in cutAtGaps(text, sentence))
           for (final part
-              in engine.stopsAtEllipsis ? [line] : cutAtEllipses(text, line))
+              in engine.stopsAtEllipsis ? [line] : cutAtPauses(text, line))
             for (final piece in cutToFit(text, part, fits))
               (piece, voices: voices, endsSentence: ends.contains(piece.end)),
     ].iterator;
 
     Future<SpeechAudio?> speak(TextSentence piece, String voice) async {
+      final part = withoutStackedQuotes(piece.of(text));
       final audio = await engine.speak(
-        withoutStackedQuotes(piece.of(text)),
+        ends.contains(piece.end) || engine.stopsAtEllipsis
+            ? part
+            : withoutLastDash(part),
         voice: voice,
         speed: speed,
         steps: steps,

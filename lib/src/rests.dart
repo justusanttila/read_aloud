@@ -32,7 +32,7 @@ const _paragraph = 0.25;
 const _cut = 0.2;
 
 final _marks = RegExp(
-  '(?<dots>\\.{2,}|…+)|(?<dash>[—―]|--)|(?<end>[.!?。！？]+)|(?<colon>[;:])|,',
+  '(?<dots>\\.{2,}|…+)|(?<dash>[—―]|--|(?<=\\s)[–-](?=\\s))|(?<end>[.!?。！？]+)|(?<colon>[;:])|,',
 );
 
 /// Several spaces between two words of a line, or a wide one. After a mark
@@ -43,6 +43,7 @@ final _gap = RegExp(
   '(?=[“"‘\'«(\\[「『]*[\\p{L}\\p{N}])',
   unicode: true,
 );
+final _word = RegExp(r'[\p{L}\p{N}]', unicode: true);
 final _closing = RegExp('[”"’\'»)\\]」』]*');
 final _lowercase = RegExp(r'^[^\S\r\n]*\p{Ll}', unicode: true);
 
@@ -95,14 +96,20 @@ List<TextSentence> cutAtGaps(String text, TextSentence sentence) {
   ];
 }
 
-/// Cuts the sentence at [sentence] after each ellipsis in it.
-List<TextSentence> cutAtEllipses(String text, TextSentence sentence) {
+/// Cuts the sentence at [sentence] after each ellipsis and dash in it. The
+/// models run straight through many of them, and where they do rest, more
+/// silence sounds like a gap in the middle of a word said on.
+List<TextSentence> cutAtPauses(String text, TextSentence sentence) {
   final pieces = <TextSentence>[];
   var start = sentence.start;
   for (final (at, rest) in restsIn(sentence.of(text))) {
     final end = sentence.start + at;
     if (end == sentence.end) break;
-    if (rest != Rest.ellipsis && rest != Rest.hesitation) continue;
+    if (rest != Rest.ellipsis && rest != Rest.hesitation && rest != Rest.dash) {
+      continue;
+    }
+    // One before the first word has nothing to rest after.
+    if (!_word.hasMatch(text.substring(start, end))) continue;
     pieces.add(TextSentence(start, end));
     start = end + (text.length - end - text.substring(end).trimLeft().length);
   }
@@ -111,6 +118,12 @@ List<TextSentence> cutAtEllipses(String text, TextSentence sentence) {
     TextSentence(start, sentence.end, endsParagraph: sentence.endsParagraph),
   ];
 }
+
+final _lastDash = RegExp(r'\s*(?:[—―]|--|\s[–-])$');
+
+/// [part] of a sentence with a comma for the dash it was cut at, so that the
+/// voice stays up for what follows. It would break off at a dash.
+String withoutLastDash(String part) => part.replaceFirst(_lastDash, ',');
 
 /// How long the voice rests after [piece] of [text], which was read in one
 /// go, in seconds.

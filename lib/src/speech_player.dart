@@ -6,9 +6,6 @@ import 'package:flutter_soloud/flutter_soloud.dart';
 import 'reader.dart';
 import 'wav.dart';
 
-/// How much audio is made ahead of the voice before it waits.
-const _enoughAhead = Duration(seconds: 60);
-
 /// The voice starts once this many sentences are ready, or this much audio.
 /// A short first sentence alone would leave it waiting for the second.
 const _sentencesToStart = 2;
@@ -22,7 +19,21 @@ const _fade = Duration(milliseconds: 15);
 /// Plays sentences as one unbroken sound while the next ones are being made.
 /// The next sentence is already in the sound when the last one ends, so
 /// nothing but the pause itself is heard between them.
+///
+/// They are made in batches: up to [enoughAhead] of the voice, and then none
+/// until it has come within [goesOnAt] of what is ready. The processor rests
+/// in between, which a phone's battery lasts longer with than with a sentence
+/// every few seconds. Much more at once would often be made for nothing, as
+/// the text can change and the listener go elsewhere.
 class SpeechPlayer {
+  SpeechPlayer({
+    this.enoughAhead = const Duration(seconds: 60),
+    this.goesOnAt = const Duration(seconds: 30),
+  });
+
+  final Duration enoughAhead;
+  final Duration goesOnAt;
+
   StreamSubscription<SpokenSentence>? _making;
   Completer<void>? _ended;
   bool _stopped = false;
@@ -101,7 +112,7 @@ class SpeechPlayer {
       }
       if (_current case final now? when now != before) onStart(now.$2);
       final making = _making;
-      if (making != null && making.isPaused && ahead < _enoughAhead) {
+      if (making != null && making.isPaused && ahead < goesOnAt) {
         making.resume();
       }
     }
@@ -143,7 +154,7 @@ class SpeechPlayer {
               samples.length ~/ 2 * Duration.microsecondsPerSecond ~/ rate,
         );
         if (++count >= _sentencesToStart || _made >= _audioToStart) start();
-        if (ahead > _enoughAhead) {
+        if (ahead > enoughAhead) {
           _making?.pause();
         }
       },

@@ -12,6 +12,16 @@ Nobody spoke. Somewhere far behind them a bell began to ring, slowly at first, t
 "Angry? No." She turned a page. "He used to shout at people. These days he just goes quiet, and that's so much worse."
 
 "Oh." He sat down very carefully. "How quiet, exactly?"''',
+  'Several at once': '''
+The captain raised his hand, and the hall fell silent. "Will you follow me to the northern gate?" he asked.
+
+"""Yes, Captain!""" the soldiers shouted.
+
+"Even if none of us come back?"
+
+"""We will follow you, whatever is waiting for us on the other side!"""
+
+""But, Captain..."" The twins looked at each other. ""Who is going to feed the horses?""''',
   'Long sentences': '''
 The castle, which no living person had entered for three hundred years, stood at the end of a road that wasn't on any map, and as the carriage climbed towards it, past the drowned villages and the burnt orchards, past the last of the milestones with their numbers worn away, nobody inside said anything at all.
 

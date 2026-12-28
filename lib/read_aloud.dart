@@ -6,6 +6,7 @@
 /// place where a service makes the voice.
 library;
 
+export 'src/crowd.dart' show crowdFor, crowdLinesIn, CrowdLine, together;
 export 'src/english/accent.dart';
 export 'src/english/dictionary.dart' show EnglishDictionary;
 export 'src/english/pronouncer.dart'

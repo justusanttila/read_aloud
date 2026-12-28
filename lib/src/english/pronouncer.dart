@@ -130,13 +130,14 @@ class EnglishPronouncer {
     this.accent = EnglishAccent.american,
   });
 
-  /// Reads the dictionary and the guesser that come with the package.
+  /// Reads the dictionary and the guesser from the app's assets in [folder].
   static Future<EnglishPronouncer> load({
     EnglishAccent accent = EnglishAccent.american,
     WordReadings? readings,
+    String folder = 'assets/english',
   }) async => EnglishPronouncer(
-    await EnglishDictionary.load(accent: accent),
-    guesser: await WordGuesser.load(accent: accent),
+    await EnglishDictionary.load(accent: accent, folder: folder),
+    guesser: await WordGuesser.load(accent: accent, folder: folder),
     readings: readings,
     accent: accent,
   );
@@ -144,9 +145,10 @@ class EnglishPronouncer {
   /// One for every accent, for a model whose voices have both.
   static Future<Map<EnglishAccent, EnglishPronouncer>> loadAll({
     WordReadings? readings,
+    String folder = 'assets/english',
   }) async => {
     for (final accent in EnglishAccent.values)
-      accent: await load(accent: accent, readings: readings),
+      accent: await load(accent: accent, readings: readings, folder: folder),
   };
 
   /// The dictionary and the guesser have to be of the same accent.

@@ -21,6 +21,14 @@ sentence at a time, with where each sentence stands in the text.
 Kokoro has 20 American and 8 British voices, each looked up in the dictionary
 of its own accent. Every voice has a `description` of what it sounds like.
 
+Phonon also reads in a voice of the user's own: `ModelStore.addVoice` takes the
+file that its makers' [studio](https://studio.gradium.ai) gives for a voice
+designed or cloned there ("Download for Phonon").
+
+Phonon's 4.5M, 6.8M and 13M models are smaller and faster, but their licence
+(CC BY-NC) keeps them out of apps that earn money, and there is no ONNX
+version of them.
+
 Compressed Kokoro is a smaller download, not a faster voice: on the processors
 tried so far it was slower than the full one. Compressed Phonon was a little
 faster. An app that offers Supertonic has to
@@ -62,6 +70,10 @@ await for (final sentence in sentences) {
   // sentence.audio, sentence.start, sentence.end, sentence.pauseAfter
 }
 ```
+
+Only Kokoro needs the pronouncers. Their dictionary isn't part of the package,
+so that apps with other voices don't carry its 5.7 MB: an app with Kokoro
+copies `example/assets/english` and lists it among its own assets.
 
 Short sentences of a paragraph are read together, so one piece of audio can
 cover a few of them.
@@ -143,7 +155,7 @@ sound depends on the sentence. No espeak-ng: it is GPL, and nothing that
 contains it may be added.
 
 The dictionary is [Misaki](https://github.com/hexgrad/misaki)'s, Apache 2.0
-(`assets/english/LICENSE-misaki.txt`); the lookup follows its rules.
+(`example/assets/english/LICENSE-misaki.txt`); the lookup follows its rules.
 The guesser's network is the one Misaki falls back on,
 [graphemes_to_phonemes_en_us](https://huggingface.co/PeterReid/graphemes_to_phonemes_en_us)
 (and `_en_gb` for British)

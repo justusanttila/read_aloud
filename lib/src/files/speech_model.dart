@@ -2,7 +2,7 @@ import '../english/accent.dart';
 import '../speech_engine.dart' show SpeechVoice;
 
 /// Which engine a model runs in.
-enum SpeechModelKind { kokoro, supertonic, chatterbox, phonon }
+enum SpeechModelKind { kokoro, supertonic, chatterbox, phonon, pocket }
 
 /// One file of a model, checked against its size and SHA-256 after download.
 class ModelFile {
@@ -89,6 +89,7 @@ class SpeechModel {
     kokoroCompressed,
     phonon,
     phononCompressed,
+    pocket,
     supertonic3,
     chatterboxTurbo,
   ];
@@ -426,6 +427,53 @@ class SpeechModel {
         '0b48afdbebfe9ed51ef6ed2b581525927f26205510f0d98b098ece6683519ee0',
       ),
       ..._phononSharedFiles,
+    ],
+  );
+
+  /// It may be used in apps that are sold, if they name Kyutai.
+  static const pocket = SpeechModel._(
+    id: 'pocket',
+    name: 'Pocket TTS',
+    kind: SpeechModelKind.pocket,
+    directory: 'pocket',
+    mainFile: 'onnx/flow_lm_main_int8.onnx',
+    hasSpeed: false,
+    source: _pocketSource,
+    licence: 'CC BY 4.0',
+    licenceUrl: 'https://huggingface.co/kyutai/pocket-tts',
+    voices: _pocketVoices,
+    files: [
+      ModelFile(
+        'onnx/text_conditioner.onnx',
+        16388343,
+        '3406d572f8976c3d5e631582a09d1020070e8b1ed946ea88f8522c8ccd7e455a',
+        remotePath: 'text_conditioner.onnx',
+      ),
+      ModelFile(
+        'onnx/flow_lm_main_int8.onnx',
+        76341079,
+        '7ff11f5d6d9910ad55d7f0db3a1e059207b73b70158a80472e69ae95b176b33f',
+        remotePath: 'flow_lm_main_int8.onnx',
+      ),
+      ModelFile(
+        'onnx/flow_lm_flow.onnx',
+        39097094,
+        'a689a0d10530719fe729db5ee2c01677a3b2fbecb9cc9d36b8e4aeab8b83f627',
+        remotePath: 'flow_lm_flow.onnx',
+      ),
+      ModelFile(
+        'onnx/mimi_decoder.onnx',
+        41471925,
+        'cac8c3e042ed4fbd9a719742fee44b1c735909945528e91c9f1f05d562dd57ec',
+        remotePath: 'mimi_decoder.onnx',
+      ),
+      ModelFile(
+        'tokenizer.json',
+        245020,
+        'f498428e1eafee50492f7be13dc9bfafcfc12e508cd0eb1b01c92ecd5d8c6687',
+        source: _pocketMakersSource,
+      ),
+      ..._pocketVoiceFiles,
     ],
   );
 }
@@ -1283,5 +1331,306 @@ const _phononVoiceFiles = [
     'voices/fairy-godmother.bin',
     256000,
     '1d02282f9dba3d0a3d9e0dcb53c767c5bdc09f7f54f2dc6dc17e513086a1a4f7',
+  ),
+];
+
+const _pocketSource =
+    'https://huggingface.co/theoracleguy/pocket-tts-onnx-v2/resolve/'
+    '0c029662c84b23f8c61496528a9379884984670f/onnx/english_2026-10';
+
+/// The makers' own files, which the converted model lacks.
+const _pocketMakersSource =
+    'https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/'
+    '0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english';
+
+/// Voices of Kokoro's that others had the model listen to.
+const _pocketKokoroSource =
+    'https://huggingface.co/lineofflight/pocket-tts-kokoro-voices/resolve/'
+    'e430d39794bfb25f8f7ad099d3c9f594947ff00e/english_2026-10';
+
+/// Two of the makers' English voices, Cosette and Jean, are left out: their
+/// recordings may not be used commercially. The descriptions come from
+/// measuring each voice on the same passage; the places are the speakers' own,
+/// from the VCTK recordings.
+const _pocketVoices = [
+  SpeechVoice(
+    'bill_boerst',
+    'Bill Boerst',
+    description: 'Low and steady, with some melody. An audiobook reader.',
+  ),
+  SpeechVoice(
+    'caro_davy',
+    'Caro Davy',
+    description: 'Slow and mellow, with some melody. An audiobook reader.',
+  ),
+  SpeechVoice(
+    'peter_yearsley',
+    'Peter Yearsley',
+    description: 'Low, with a lot of melody. An audiobook reader.',
+  ),
+  SpeechVoice(
+    'stuart_bell',
+    'Stuart Bell',
+    description: 'Bright, with the most melody of all. An audiobook reader.',
+  ),
+  SpeechVoice(
+    'alba',
+    'Alba',
+    description: 'Low, with a lot of melody. An actor.',
+  ),
+  SpeechVoice(
+    'anna',
+    'Anna, UK female',
+    description: 'High and mellow, from the south of England.',
+  ),
+  SpeechVoice(
+    'vera',
+    'Vera, UK female',
+    description: 'Mid-pitched and very even, from the south of England.',
+  ),
+  SpeechVoice(
+    'fantine',
+    'Fantine, UK female',
+    description: 'High and mellow, from Manchester.',
+  ),
+  SpeechVoice(
+    'eponine',
+    'Eponine, UK female',
+    description: 'Low and bright, from Edinburgh.',
+  ),
+  SpeechVoice(
+    'azelma',
+    'Azelma, Canadian female',
+    description: 'High and even, from Toronto.',
+  ),
+  SpeechVoice(
+    'eve',
+    'Eve, US female',
+    description: 'Mid-pitched, from New Jersey.',
+  ),
+  SpeechVoice(
+    'mary',
+    'Mary, US female',
+    description: 'Mid-pitched and mellow, from Indiana.',
+  ),
+  SpeechVoice(
+    'jane',
+    'Jane, US female',
+    description: 'High, from Pennsylvania.',
+  ),
+  SpeechVoice(
+    'charles',
+    'Charles, UK male',
+    description: 'Very low, from Surrey.',
+  ),
+  SpeechVoice(
+    'paul',
+    'Paul, UK male',
+    description: 'Slow and very even, from Nottingham.',
+  ),
+  SpeechVoice(
+    'george',
+    'George, US male',
+    description: 'Quick, with some melody, from New England.',
+  ),
+  SpeechVoice(
+    'michael',
+    'Michael, US male',
+    description: 'Low and even, from New Jersey.',
+  ),
+  SpeechVoice(
+    'javert',
+    'Javert',
+    description: 'Very low, bright and slow. A donated voice.',
+  ),
+  SpeechVoice(
+    'marius',
+    'Marius',
+    description: 'High, quick and lively. A donated voice.',
+  ),
+  SpeechVoice(
+    'af_heart',
+    'Heart, from Kokoro',
+    description: 'Kokoro’s American Heart, as Pocket TTS copies it.',
+  ),
+  SpeechVoice(
+    'af_nicole',
+    'Nicole, from Kokoro',
+    description:
+        'Kokoro’s whispering American Nicole, as Pocket TTS copies it.',
+  ),
+  SpeechVoice(
+    'bf_emma',
+    'Emma, from Kokoro',
+    description: 'Kokoro’s British Emma, as Pocket TTS copies it.',
+  ),
+  SpeechVoice(
+    'bm_fable',
+    'Fable, from Kokoro',
+    description: 'Kokoro’s British Fable, as Pocket TTS copies it.',
+  ),
+];
+
+const _pocketVoiceFiles = [
+  ModelFile(
+    'voices/bill_boerst.safetensors',
+    6539064,
+    'a4510681c5ca6ac978b9fee83fc8a0d6569f7627b380caab0c5d23c53e4c0607',
+    remotePath: 'embeddings/bill_boerst.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/caro_davy.safetensors',
+    5064504,
+    '90309a130521328aa79f33b5ccc6008ba26163f621967455c0ed5c7b9e2854fd',
+    remotePath: 'embeddings/caro_davy.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/peter_yearsley.safetensors',
+    3639088,
+    'f0eb3f23bb8e2ce5203a27ee4369ebeba07eda564cecebd84ccbdb4d9507cbca',
+    remotePath: 'embeddings/peter_yearsley.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/stuart_bell.safetensors',
+    5064504,
+    '5f1131db588c711127179a65f9eaaeb23b1ff0f5d460352e066c447858abdeb8',
+    remotePath: 'embeddings/stuart_bell.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/alba.safetensors',
+    6244152,
+    '5850f417028fb2bf6de31e5e395e56ee7a21ac0e52ef31aebd4a6a2847d72e9c',
+    remotePath: 'embeddings/alba.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/anna.safetensors',
+    7620408,
+    '626a19a37e3cbf5cac1e6893748c3f0dd2081b26b1ce787ae0deb42cb1ddb7f6',
+    remotePath: 'embeddings/anna.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/vera.safetensors',
+    6686520,
+    'fe136ebb9c88b65803e73ab8fc04fcc7faaa5aa790559bdab3d2382826eea44a',
+    remotePath: 'embeddings/vera.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/fantine.safetensors',
+    6440760,
+    '2c3cde0d2324a9bf4d77dc28f9bfb9fe78e8e1f8c29a412f035fb4855b09fda3',
+    remotePath: 'embeddings/fantine.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/eponine.safetensors',
+    6932280,
+    'ea923ff050147966af1c7ebd0978fd16f099ead813dfcd1fd2f927d709307f50',
+    remotePath: 'embeddings/eponine.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/azelma.safetensors',
+    7178040,
+    '3073cbb90cd659fbfe15aa38449ddd4588c6d6c1a1de64fa36422bbb95f96b4e',
+    remotePath: 'embeddings/azelma.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/eve.safetensors',
+    6145848,
+    '4444e6c2671a068ce385bba95fa6dd079e6432e51979ad1bfccd48d618363412',
+    remotePath: 'embeddings/eve.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/mary.safetensors',
+    5949240,
+    'fc75f7c7cefa8c0b1957ac564037dfaac053dd067ceeffff27982f87314b5a35',
+    remotePath: 'embeddings/mary.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/jane.safetensors',
+    7325496,
+    'f802b7b0ce91578dc5448e1cdf4827695e64a34cc6b2f95989dc335082522887',
+    remotePath: 'embeddings/jane.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/charles.safetensors',
+    6195000,
+    '007c66f069aa3a564139974e5d4e1e1902ae95d91e76963bee64f4309a75cf8f',
+    remotePath: 'embeddings/charles.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/paul.safetensors',
+    6833976,
+    '940ebd4c051aec0a9f7802f5ba36f3265be68029f5ae01c4b1322d50cfb4e03d',
+    remotePath: 'embeddings/paul.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/george.safetensors',
+    5900088,
+    '566330f66e20f95efd4fbea1e399e26dd84cf8e3ab1606e0114604e473dbc9fd',
+    remotePath: 'embeddings/george.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/michael.safetensors',
+    7128888,
+    '9f6538650ed3b664ab847d05244f51f04db22ce7ea00e2b285f51d91d6308ce0',
+    remotePath: 'embeddings/michael.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/javert.safetensors',
+    6145848,
+    '2bfe465c053195e9650cbdee889de3c941971ced3f2c69f71ad3e91cde202948',
+    remotePath: 'embeddings/javert.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/marius.safetensors',
+    6244152,
+    '05621a1fa88bfe110063dd6fd206d0262891e374a36a04edc309317e961f14c9',
+    remotePath: 'embeddings/marius.safetensors',
+    source: _pocketMakersSource,
+  ),
+  ModelFile(
+    'voices/af_heart.safetensors',
+    5211960,
+    '9b7d5e371ff836a117aae9f2cf9e9291b1dcbdd6c778201fab04fe2d5889a7fd',
+    remotePath: 'af_heart.safetensors',
+    source: _pocketKokoroSource,
+  ),
+  ModelFile(
+    'voices/af_nicole.safetensors',
+    5359416,
+    '6351a2b387e352e48254b9fe5fdb94d5254322f3221c168857abbfb6cff7a132',
+    remotePath: 'af_nicole.safetensors',
+    source: _pocketKokoroSource,
+  ),
+  ModelFile(
+    'voices/bf_emma.safetensors',
+    12240696,
+    '43526b1969f4c3f53052b7b30c77bb644fc2e6908ba8fda016905587e27dc4ec',
+    remotePath: 'bf_emma.safetensors',
+    source: _pocketKokoroSource,
+  ),
+  ModelFile(
+    'voices/bm_fable.safetensors',
+    6047544,
+    'd1251667686ed8f3ce1e3a27e59602e30b344697da15aa8ffcfb3bef28166e5c',
+    remotePath: 'bm_fable.safetensors',
+    source: _pocketKokoroSource,
   ),
 ];

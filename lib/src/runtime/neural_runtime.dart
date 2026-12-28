@@ -9,6 +9,8 @@ abstract class NeuralRuntime {
   Future<Tensor> floats(Float32List values, List<int> shape);
 
   Future<Tensor> integers(Int64List values, List<int> shape);
+
+  Future<Tensor> flags(List<bool> values, List<int> shape);
 }
 
 abstract class NeuralModel {

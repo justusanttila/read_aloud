@@ -14,6 +14,7 @@ sentence at a time, with where each sentence stands in the text.
 | Kokoro, compressed | 107 MB | The same | Apache 2.0 |
 | Phonon | 176 MB | Plain text | Apache 2.0 |
 | Phonon, compressed | 95 MB | The same | Apache 2.0 |
+| Pocket TTS | 322 MB | Plain text | CC BY 4.0 |
 | Supertonic 3, 5 steps | 401 MB | Plain text | OpenRAIL-M |
 | Chatterbox Turbo, 4-bit | 726 MB | Plain text | MIT |
 
@@ -32,6 +33,13 @@ changes pace only between 0.78 and 1.25 times the usual: hurried more, it
 started to lose words. This is the 31M model; its makers' larger ones may not be
 used commercially. It takes text and not sound symbols, so word readings have no
 effect on it.
+
+Pocket TTS has 23 voices: 19 of its makers', four of them audiobook readers,
+and four of Kokoro's that it copies. It has no speed setting, and word readings
+have no effect on it either. An app that offers it has to name Kyutai, its
+makers, and must not use it to pass for a real person. Two more of the makers'
+English voices, Cosette and Jean, are left out, as their recordings may not be
+used commercially.
 
 Chatterbox reads in the voice of a recording, has no speed setting, and acts
 out `[laugh]`, `[sigh]` and the like. It is slower than playback on the
@@ -116,7 +124,8 @@ comparison app* workflow makes a copy that needs no Flutter.
 ## What is where
 
 - `lib/src/speech_engine.dart`: the one interface to every model;
-  `kokoro/`, `phonon/`, `supertonic/` and `chatterbox/` are behind it.
+  `kokoro/`, `phonon/`, `pocket/`, `supertonic/` and `chatterbox/` are behind
+  it.
 - `lib/src/reader.dart`: a text of any length, sentence by sentence.
 - `lib/src/english/`: cutting into sentences, the dictionary, the lookup that
   turns words into Kokoro's sound symbols, and the guesser for words the
@@ -145,3 +154,11 @@ Phonon runs from [a conversion to ONNX](https://huggingface.co/ai-ecoverse/phono
 Five of the voices are missing there and come from
 [the makers](https://huggingface.co/gradium/phonon-voices);
 `assets/phonon/voice_weights.bin` is the part of the model that prepares them.
+Pocket TTS runs from
+[a conversion to ONNX](https://huggingface.co/theoracleguy/pocket-tts-onnx-v2)
+too, whose file says that the model's memory has one fixed size. The engine
+changes that in the downloaded file when it first opens it (`letMemoryVary`),
+which makes it about a third faster. The voices are from
+[the makers](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning)
+and, for Kokoro's,
+[from others](https://huggingface.co/lineofflight/pocket-tts-kokoro-voices).

@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../files/speech_model.dart';
+import '../frames.dart';
+import '../piece_tokenizer.dart';
 import '../runtime/neural_runtime.dart';
 import '../speech_engine.dart';
 import 'phonon_text.dart';
@@ -73,7 +75,7 @@ class PhononEngine extends SpeechEngine {
   }) async {
     final path = p.join(directory.path, 'tokenizer.json');
     final tokenizer = await Isolate.run(
-      () => PhononTokenizer.decode(File(path).readAsStringSync()),
+      () => PieceTokenizer.decode(File(path).readAsStringSync()),
     );
     // Only the two networks that run for every frame are compressed.
     final version = p
@@ -117,7 +119,7 @@ class PhononEngine extends SpeechEngine {
   final SpeechModel model;
   final Directory _directory;
   final NeuralRuntime _runtime;
-  final PhononTokenizer _tokenizer;
+  final PieceTokenizer _tokenizer;
   final AssetBundle _assets;
   final NeuralModel _reader;
   final NeuralModel _speaker;
@@ -160,10 +162,7 @@ class PhononEngine extends SpeechEngine {
     }
     final samples = await _audio(Float32List.fromList(frames));
     // The first moment holds a click, well before the voice begins.
-    final fade = min(_sampleRate ~/ 50, samples.length);
-    for (var i = 0; i < fade; i++) {
-      samples[i] *= 0.5 - 0.5 * cos(pi * i / fade);
-    }
+    fadeIn(samples, _sampleRate ~/ 50);
     return SpeechAudio(samples, _sampleRate);
   }
 
@@ -208,7 +207,10 @@ class PhononEngine extends SpeechEngine {
         final step = await _listen(next, memory);
         _letGo([next, ...memory.values]);
         memory = step.memory;
-        final noise = await _runtime.floats(_noise(chance), [1, _frameSize]);
+        final noise = await _runtime.floats(
+          noiseFor(chance, _frameSize, _temperature),
+          [1, _frameSize],
+        );
         final painted = await _painter.run({
           'hidden': step.hidden,
           'noise': noise,
@@ -229,17 +231,6 @@ class PhononEngine extends SpeechEngine {
       _letGo([next, if (!identical(memory, heard)) ...memory.values]);
     }
     return frames;
-  }
-
-  static Float32List _noise(Random chance) {
-    final noise = Float32List(_frameSize);
-    for (var i = 0; i < _frameSize; i += 2) {
-      final size = sqrt(-2 * _temperature * log(1 - chance.nextDouble()));
-      final angle = 2 * pi * chance.nextDouble();
-      noise[i] = size * cos(angle);
-      noise[i + 1] = size * sin(angle);
-    }
-    return noise;
   }
 
   /// Has the model take in [embeds] after all in [memory].

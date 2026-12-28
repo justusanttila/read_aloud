@@ -7,6 +7,7 @@ import 'files/model_store.dart';
 import 'files/speech_model.dart';
 import 'kokoro/kokoro_engine.dart';
 import 'phonon/phonon_engine.dart';
+import 'pocket/pocket_engine.dart';
 import 'runtime/neural_runtime.dart';
 import 'runtime/onnx_runtime.dart';
 import 'supertonic/supertonic_engine.dart';
@@ -115,6 +116,13 @@ abstract class SpeechEngine implements SpeechMaker {
         );
       case SpeechModelKind.phonon:
         return PhononEngine.open(
+          model,
+          directory,
+          runtime: runtime,
+          threads: threads,
+        );
+      case SpeechModelKind.pocket:
+        return PocketEngine.open(
           model,
           directory,
           runtime: runtime,

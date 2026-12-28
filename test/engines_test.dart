@@ -10,6 +10,9 @@ import 'package:read_aloud/src/chatterbox/chatterbox_text.dart';
 import 'package:read_aloud/src/chatterbox/sound_picker.dart';
 import 'package:read_aloud/src/phonon/phonon_engine.dart';
 import 'package:read_aloud/src/phonon/phonon_text.dart';
+import 'package:read_aloud/src/piece_tokenizer.dart';
+import 'package:read_aloud/src/pocket/pocket_engine.dart';
+import 'package:read_aloud/src/pocket/pocket_text.dart';
 import 'package:read_aloud/src/runtime/neural_runtime.dart';
 import 'package:read_aloud/src/supertonic/supertonic_text.dart';
 
@@ -22,8 +25,10 @@ class _Tensor implements Tensor {
   final _Runtime runtime;
 
   @override
-  Future<Float32List> toFloats() async =>
-      Float32List.fromList([for (final value in values) value.toDouble()]);
+  Future<Float32List> toFloats() async => Float32List.fromList([
+    for (final value in values) value.toDouble(),
+    // What the plugin gives can't be changed.
+  ]).asUnmodifiableView();
 
   @override
   Future<List<int>> toIntegers() async => [
@@ -60,6 +65,10 @@ class _Runtime implements NeuralRuntime {
     expect(values.length, shape.fold(1, (a, b) => a * b));
     return _Tensor(values, this);
   }
+
+  @override
+  Future<Tensor> flags(List<bool> values, List<int> shape) async =>
+      _Tensor([for (final value in values) value ? 1 : 0], this);
 }
 
 class _Model implements NeuralModel {
@@ -334,9 +343,128 @@ void main() {
   });
 
   test('Phonon splits words into the likeliest pieces it knows', () {
-    final tokenizer = PhononTokenizer.decode(_phononTokenizer);
+    final tokenizer = PieceTokenizer.decode(_phononTokenizer);
     expect(tokenizer.encode('Hi.'), [3, 4, 2]);
     expect(tokenizer.encode('i é'), [1, 4, 1, 5, 6]);
+  });
+
+  test(
+    'Pocket goes on from the voice, frame after frame, to the end',
+    () async {
+      await write('pocket/tokenizer.json', utf8.encode(_phononTokenizer));
+      await write('pocket/voices/alba.safetensors', _pocketVoice());
+      const said = [10, 2, 8, 2, 10, 2, 8, 1, 10, 3, 8, 232, 7, 10, 2, 8, 16];
+      await write('pocket/onnx/flow_lm_main_int8.onnx', [
+        ...[8, 232, 7],
+        ...said,
+        ...[10, 2, 8, 64, 1],
+      ]);
+      Map<String, List<num>> remembered(int count, int value) => {
+        for (var i = 0; i < count; i++) 'out_state_$i': [value],
+      };
+      runtime.replies['text_conditioner.onnx'] = (_) => {
+        'embeddings': [71],
+      };
+      var step = 0;
+      runtime.replies['flow_lm_main_int8.onnx'] = (_) {
+        step++;
+        return {
+          'conditioning': [step],
+          // The text, and then sure of the end at the 40th frame.
+          'eos_logit': [step == 41 ? -3 : -9],
+          ...remembered(18, step),
+        };
+      };
+      runtime.replies['flow_lm_flow.onnx'] = (inputs) => {
+        'flow_dir': [
+          for (final number in inputs['x']!) inputs['c']!.single - number,
+        ],
+      };
+      var part = 0;
+      runtime.replies['mimi_decoder.onnx'] = (inputs) {
+        part++;
+        return {
+          'audio_frame': List.filled(inputs['latent']!.length, part / 4),
+          ...remembered(56, 100 + part),
+        };
+      };
+      final engine = await SpeechEngine.open(
+        SpeechModel.pocket,
+        ModelStore(root),
+        runtime: runtime,
+      );
+
+      // Long enough for more frames than are made into audio at once.
+      final text = List.filled(6, 'hi hi.').join(' ');
+      final audio = await engine.speak(text, voice: 'alba');
+
+      List<Map<String, List<num>>> runsOf(String name) => [
+        for (final (run, inputs) in runtime.runs)
+          if (run == name) inputs,
+      ];
+      expect(
+        await File(
+          p.join(root.path, 'pocket/onnx/flow_lm_main_int8.onnx'),
+        ).readAsBytes(),
+        [
+          ...[8, 232, 7],
+          ...[...said.take(10), 0x12, 1, 0x78, ...said.skip(13)],
+          ...[10, 2, 8, 64, 1],
+        ],
+        reason: 'the room in its memory is left open',
+      );
+      final heard = runsOf('flow_lm_main_int8.onnx');
+      expect(heard, hasLength(1 + 42 + 1));
+      expect(heard[0]['text_embeddings'], [71]);
+      expect(heard[0]['sequence'], isEmpty);
+      expect(heard[0]['state_2'], [2], reason: 'the voice is two steps long');
+      expect(heard[1]['sequence'], everyElement(isNaN));
+      expect(heard[1]['text_embeddings'], isEmpty);
+      expect(heard[2]['sequence']!.first, closeTo(2, 1e-5));
+      expect(heard[2]['state_17'], [2]);
+      final decoded = runsOf('mimi_decoder.onnx');
+      expect(
+        [for (final inputs in decoded) inputs['latent']!.length ~/ 32],
+        [40, 2],
+      );
+      expect(decoded[0]['state_0'], [1]);
+      expect(decoded[0]['state_20'], [0]);
+      expect(decoded[1]['state_55'], [101]);
+      expect(audio!.samples, hasLength(42 * 32));
+      expect(audio.samples.last, 0.5);
+      step = 38;
+      final short = await engine.speak('hi', voice: 'alba');
+      expect(short!.samples.first, 0, reason: 'it fades in');
+      expect(await engine.speak('“…”', voice: 'alba'), isNull);
+
+      await engine.close();
+      expect(runtime.held, 0, reason: 'everything is given back');
+    },
+  );
+
+  test('Pocket takes a voice in with room for what follows', () {
+    final voice = PocketVoice.decode(_pocketVoice());
+    expect(voice.length, 2);
+    final layer = voice.layer(5, 3);
+    const moment = 16 * 64;
+    expect(layer, hasLength(2 * 3 * moment));
+    expect(layer.sublist(0, 2), [5, 1]);
+    expect(layer.sublist(2 * moment, 3 * moment), everyElement(0));
+    expect(layer.sublist(3 * moment, 3 * moment + 2), [5, 2049]);
+  });
+
+  test('Pocket gets plain words and the rests it knows', () {
+    expect(pocketText('“wait—” she said—oh…'), '"wait..." she said — oh...');
+    expect(
+      pocketText('he was gone; the door (oak) was shut:'),
+      'He was gone; the door (oak) was shut.',
+    );
+    expect(pocketText('“No!”'), '"No!"');
+    expect(
+      pocketText('21 of them, “they say,”'),
+      'Twenty-one of them, "they say."',
+    );
+    expect(pocketText('—'), isNot(contains(RegExp('[a-z]'))));
   });
 
   test('Chatterbox picks sound after sound until the voice ends', () async {
@@ -426,6 +554,36 @@ const _tokenizer = '''
  "added_tokens": [{"id": 8, "content": "[laugh]"},
                   {"id": 9, "content": "<|endoftext|>"}]}
 ''';
+
+/// A voice of two steps. Each layer's numbers count up from the second, and
+/// the first is the layer's own.
+Uint8List _pocketVoice() {
+  const count = 2 * 2 * 16 * 64;
+  final header = utf8.encode(
+    jsonEncode({
+      for (var layer = 0; layer < 6; layer++)
+        'transformer.layers.$layer.self_attn/cache': {
+          'dtype': 'F32',
+          'shape': [2, 1, 2, 16, 64],
+          'data_offsets': [layer * count * 4, (layer + 1) * count * 4],
+        },
+    }),
+  );
+  final values = Float32List(6 * count);
+  for (var i = 0; i < values.length; i++) {
+    final at = i % count;
+    values[i] = (at % 2048 == 0 ? i ~/ count : at).toDouble();
+  }
+  return (BytesBuilder()
+        ..add(
+          (ByteData(
+            8,
+          )..setUint64(0, header.length, Endian.little)).buffer.asUint8List(),
+        )
+        ..add(header)
+        ..add(values.buffer.asUint8List()))
+      .takeBytes();
+}
 
 /// "▁Hi" has a piece, but the two shorter ones are likelier together.
 const _phononTokenizer = '''

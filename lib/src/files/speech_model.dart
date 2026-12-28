@@ -2,7 +2,7 @@ import '../english/accent.dart';
 import '../speech_engine.dart' show SpeechVoice;
 
 /// Which engine a model runs in.
-enum SpeechModelKind { kokoro, supertonic, chatterbox }
+enum SpeechModelKind { kokoro, supertonic, chatterbox, phonon }
 
 /// One file of a model, checked against its size and SHA-256 after download.
 class ModelFile {
@@ -42,6 +42,8 @@ class SpeechModel {
     required this.files,
     this.usualSteps,
     this.hasSpeed = true,
+    this.slowest = 0.5,
+    this.fastest = 2,
   });
 
   /// Stable, so apps can save which model was chosen.
@@ -72,12 +74,24 @@ class SpeechModel {
   /// Whether the voice can be made faster or slower.
   final bool hasSpeed;
 
+  /// The speeds between which it changes pace. Beyond them it stays at the
+  /// nearest.
+  final double slowest;
+  final double fastest;
+
   int get bytes => files.fold(0, (sum, file) => sum + file.bytes);
 
   /// Whether it reads sound symbols rather than plain text.
   bool get needsPronouncer => kind == SpeechModelKind.kokoro;
 
-  static const all = [kokoro, kokoroCompressed, supertonic3, chatterboxTurbo];
+  static const all = [
+    kokoro,
+    kokoroCompressed,
+    phonon,
+    phononCompressed,
+    supertonic3,
+    chatterboxTurbo,
+  ];
 
   static const kokoro = SpeechModel._(
     id: 'kokoro',
@@ -355,6 +369,63 @@ class SpeechModel {
             'https://huggingface.co/onnx-community/chatterbox-ONNX/resolve/'
             '3cab09af388d3f02bba43443fce88c1f4525ac43',
       ),
+    ],
+  );
+
+  /// The smaller English model, the only one of Phonon's that may be used in
+  /// an app that earns money.
+  static const phonon = SpeechModel._(
+    id: 'phonon',
+    name: 'Phonon',
+    kind: SpeechModelKind.phonon,
+    directory: 'phonon',
+    mainFile: 'onnx/flow_lm_main.onnx',
+    slowest: 0.78,
+    fastest: 1.25,
+    source: _phononSource,
+    licence: 'Apache 2.0',
+    licenceUrl: 'https://huggingface.co/gradium/phonon-31m-en',
+    voices: _phononVoices,
+    files: [
+      ModelFile(
+        'onnx/flow_lm_main.onnx',
+        75640448,
+        '9bca8eb396488324085d73e828d82efed87b3ae0b5eb8e3467abe043a7f02ddc',
+      ),
+      ModelFile(
+        'onnx/flow_lm_flow.onnx',
+        38344551,
+        'b1ba8f822c286fa437091f38ed7209b8920e23590f37d9de5e0cb415e92dfbd3',
+      ),
+      ..._phononSharedFiles,
+    ],
+  );
+
+  /// Smaller to download, and faster on some processors.
+  static const phononCompressed = SpeechModel._(
+    id: 'phonon-compressed',
+    name: 'Phonon, compressed',
+    kind: SpeechModelKind.phonon,
+    directory: 'phonon',
+    mainFile: 'onnx/flow_lm_main_quantized.onnx',
+    slowest: 0.78,
+    fastest: 1.25,
+    source: _phononSource,
+    licence: 'Apache 2.0',
+    licenceUrl: 'https://huggingface.co/gradium/phonon-31m-en',
+    voices: _phononVoices,
+    files: [
+      ModelFile(
+        'onnx/flow_lm_main_quantized.onnx',
+        21379520,
+        '01c9bacead89ee18991ef883fc6d41d64d47da004cc61e5fb60d1017f166863c',
+      ),
+      ModelFile(
+        'onnx/flow_lm_flow_quantized.onnx',
+        11076003,
+        '0b48afdbebfe9ed51ef6ed2b581525927f26205510f0d98b098ece6683519ee0',
+      ),
+      ..._phononSharedFiles,
     ],
   );
 }
@@ -705,5 +776,512 @@ const _kokoroVoiceFiles = [
     'voices/bm_lewis.bin',
     522240,
     'b8f671cef828c30e66fdf0b0756a76bba58f6bb3398cbbf27058642acbcedb97',
+  ),
+];
+
+const _phononSource =
+    'https://huggingface.co/ai-ecoverse/phonon-31m-en-ONNX/resolve/'
+    '1305012835866c6c0c0ccc518f40f17610b8222f';
+
+/// The makers' own files, for the voices that the converted model lacks.
+const _phononVoiceSource =
+    'https://huggingface.co/gradium/phonon-voices/resolve/'
+    '48cc4f312168a83651a71485b58640f09ad4bc36/voices';
+
+const _phononSharedFiles = [
+  ModelFile(
+    'onnx/text_conditioner.onnx',
+    8462330,
+    '212cc38fc81c42b3e770ea739a0ff6391b20a6a7b864ce16d0a1b4f0ecca9858',
+  ),
+  ModelFile(
+    'onnx/mimi_decoder.onnx',
+    41277021,
+    '0f14b6a05174e91f36e865053c32f8782cd7e6c75cb15a572707e3439c30a558',
+  ),
+  ModelFile(
+    'tokenizer.json',
+    277967,
+    '691a00068fa7b989f2f3e5ae5daa2d1a5bb319f2d5360deafcfb19a8bb6e7936',
+  ),
+  ..._phononVoiceFiles,
+];
+
+/// Described as by their makers, in fewer words.
+const _phononVoices = [
+  SpeechVoice(
+    'freya',
+    'Freya, UK female',
+    description:
+        'A young British voice, glossy and confident with fast, girly chatter and bubbly sparkle.',
+  ),
+  SpeechVoice(
+    'zoey',
+    'Zoey, US female',
+    description:
+        'Playful, upbeat and Gen Z energy voice with a standard American accent.',
+  ),
+  SpeechVoice(
+    'juniper',
+    'Juniper, US female',
+    description:
+        'Cheerful presence with real resonance under it, personable when the copy turns intimate and decisive on the final line.',
+  ),
+  SpeechVoice(
+    'everly',
+    'Everly, US female',
+    description:
+        'Rounded, soft-edged tone with gentle lift at the end of phrases and an easy, relaxed delivery.',
+  ),
+  SpeechVoice(
+    'harper',
+    'Harper, US female',
+    description:
+        'Modern, confident and friendly voice with a standard American accent.',
+  ),
+  SpeechVoice(
+    'hadley',
+    'Hadley, US female',
+    description:
+        'Settled, even-toned and genuinely kind, with crisp consonants that hold up over a handset.',
+  ),
+  SpeechVoice(
+    'delia',
+    'Delia, US female',
+    description:
+        'Low, grounded and quick to the point, with a sincerity that keeps an apology honest.',
+  ),
+  SpeechVoice(
+    'easton',
+    'Easton, US male',
+    description:
+        'Punchy and close in, with crisp consonant attack that cuts through a music bed and pitch that lifts across each line.',
+  ),
+  SpeechVoice(
+    'micah',
+    'Micah, US male',
+    description:
+        'Buoyant and high in energy, with a playful lift at the ends of phrases and clean attack that survives a loud mix.',
+  ),
+  SpeechVoice(
+    'trevor',
+    'Trevor, US male',
+    description:
+        'Buoyant energy over a resonant mid-low core, phrases landing softly and consonants cutting through a handset.',
+  ),
+  SpeechVoice(
+    'russell',
+    'Russell, US male',
+    description:
+        'A high-energy American adult voice that pushes and encourages with the intensity of someone who genuinely believes in you.',
+  ),
+  SpeechVoice(
+    'preston',
+    'Preston, US male',
+    description:
+        'Trim, focused delivery with clean edges on every consonant and a steady, low-set core that carries through phone bandwidth.',
+  ),
+  SpeechVoice(
+    'miles',
+    'Miles, US male',
+    description:
+        'Resonant and decisive, with genuine dynamic range, dropping right down for one clause then driving back up.',
+  ),
+  SpeechVoice(
+    'sterling',
+    'Sterling, US male',
+    description:
+        'A warm energetic American adult voice with theatrical flair that makes every sentence feel like the start of something big.',
+  ),
+  SpeechVoice(
+    'marlowe',
+    'Marlowe, US female',
+    description:
+        'A bubbly, warm young American voice full of girly charm and a laugh under every word.',
+  ),
+  SpeechVoice(
+    'brooklyn',
+    'Brooklyn, US female',
+    description:
+        'A warm, effusive young American voice with girly charm and contagious laughter, greeting customers and making everyone feel at home.',
+  ),
+  SpeechVoice(
+    'maeve',
+    'Maeve, UK female',
+    description:
+        'A sparky, attentive British English adult voice that gets to the point with a smile.',
+  ),
+  SpeechVoice(
+    'pippa',
+    'Pippa, UK female',
+    description:
+        'A confident, upbeat British English adult voice with infectious energy.',
+  ),
+  SpeechVoice(
+    'elodie-rose',
+    'Elodie-Rose, UK female',
+    description:
+        'A young British voice with sharp, enthusiastic energy and crisp articulation, sparky and to the point for customer support and care.',
+  ),
+  SpeechVoice(
+    'imogen',
+    'Imogen, UK female',
+    description:
+        'A bubbly, friendly British English adult voice that puts callers instantly at ease.',
+  ),
+  SpeechVoice(
+    'lottie',
+    'Lottie, UK female',
+    description:
+        'Sparky and to the point, high forward energy with clean edges on the consonants and the range to drop low for one line then climb back.',
+  ),
+  SpeechVoice(
+    'alfie',
+    'Alfie, UK male',
+    description:
+        'Punchy and forward, with crisp consonant attack and a pitch that lifts across a line, sitting high over a music bed.',
+  ),
+  SpeechVoice(
+    'hugh',
+    'Hugh, UK male',
+    description:
+        'Soft and close, airy in texture, with lively pitch movement and an attentive, sincere delivery.',
+  ),
+  SpeechVoice(
+    'edwin',
+    'Edwin, UK male',
+    description:
+        'Efficient and firm, sincere in attention, with tidy articulation that holds up at phone bandwidth.',
+  ),
+  SpeechVoice(
+    'spencer',
+    'Spencer, UK male',
+    description:
+        'Light and airy, sitting a touch higher, with crisp consonants and a slow, patient delivery.',
+  ),
+  SpeechVoice(
+    'toby',
+    'Toby, UK male',
+    description:
+        'A sparky, attentive British English adult voice that gets to the point with a smile.',
+  ),
+  SpeechVoice(
+    'teddy',
+    'Teddy, UK male',
+    description:
+        'Sparky and close in, quick off the mark, with firm consonants and the range to drop right down for a clause then come back up.',
+  ),
+  SpeechVoice(
+    'bryony',
+    'Bryony, UK female',
+    description:
+        'Full, rich mid-range tones, softly relaxed and spoken close to the mic, moving briskly with light pitch play.',
+  ),
+  SpeechVoice(
+    'reuben',
+    'Reuben, UK male',
+    description:
+        'A confident, upbeat British English adult voice with infectious energy.',
+  ),
+  SpeechVoice(
+    'tilly',
+    'Tilly, UK female',
+    description:
+        'A bright, welcoming British English adult voice with the warmth of a great receptionist.',
+  ),
+  SpeechVoice(
+    'captain-silas-blackwater',
+    'Captain Silas Blackwater, character',
+    description:
+        'An old pirate captain from the West Country: deep, gravelly and booming, roguish and hearty.',
+  ),
+  SpeechVoice(
+    'morwenna-of-the-deep',
+    'Morwenna of the Deep, character',
+    description:
+        'A sultry woman, low and husky, close to the microphone and almost whispered; slow and teasing.',
+  ),
+  SpeechVoice(
+    'old-mortlake',
+    'Old Mortlake, character',
+    description:
+        'An elderly gravedigger: low, raspy and half whispered, melancholic, with heavy pauses.',
+  ),
+  SpeechVoice(
+    'azgorath',
+    'Azgorath, character',
+    description:
+        'An enormous ancient demon: impossibly deep and rasping, calm, slow and amused.',
+  ),
+  SpeechVoice(
+    'fennick-the-young-elf',
+    'Fennick the Young Elf, character',
+    description:
+        'A kind-hearted elf boy of about ten: warm, soft, earnest and a little breathless.',
+  ),
+  SpeechVoice(
+    'the-thing-under-the-stairs',
+    'The Thing Under the Stairs, character',
+    description:
+        'A lurking monster: gravelly, breathy and very low, a quiet growl with a slow sneer.',
+  ),
+  SpeechVoice(
+    'vyrmathrax-the-ancient',
+    'Vyrmathrax the Ancient, character',
+    description:
+        'An ancient dragon: very low and resonant, slow, with long pauses, dry and unimpressed.',
+  ),
+  SpeechVoice(
+    'grub-the-ogre',
+    'Grub the Ogre, character',
+    description:
+        'A big, good-natured ogre: gruff and rumbling, slow and lumbering, with warm humour.',
+  ),
+  SpeechVoice(
+    'master-aldric',
+    'Master Aldric, character',
+    description:
+        'A wise old British wizard: rich, warm and kindly, with weighted pauses before the words that matter.',
+  ),
+  SpeechVoice(
+    'the-snow-queen',
+    'The Snow Queen, character',
+    description:
+        'A cold-hearted queen of ice: cool, poised and precise, unhurried and quietly commanding.',
+  ),
+  SpeechVoice(
+    'sir-bramwell',
+    'Sir Bramwell, character',
+    description:
+        'A brave but pompous English knight: booming, plummy and theatrical, with a wobble of nerves.',
+  ),
+  SpeechVoice(
+    'fairy-godmother',
+    'Fairy Godmother, character',
+    description:
+        'A kind older woman: low, warm and velvety, unhurried and soothing, with a soft chuckle.',
+  ),
+];
+
+const _phononVoiceFiles = [
+  ModelFile(
+    'voices/freya.bin',
+    256000,
+    '9ce253bd032dcc1d3d2d3f62dd77102de6f119c4fed0e43e3a3c02dc22fb9527',
+  ),
+  ModelFile(
+    'voices/zoey.bin',
+    256000,
+    '540dfd84b4432f729a0e69670a8a31e4aee23102aaa4413e1a227606fc320511',
+  ),
+  ModelFile(
+    'voices/juniper.bin',
+    256000,
+    '765f3bcd8e05deff2e15273f22983ddd9574778f3b3a98d37352ab08deda44b1',
+  ),
+  ModelFile(
+    'voices/everly.bin',
+    256000,
+    'a79ee3cb6f2df74c9bad553bc1374502e27c2fcccd937223c54c9f5b13ce8562',
+  ),
+  ModelFile(
+    'voices/harper.bin',
+    256000,
+    '58f89de62cf3152369076a999cfc9abd4631e5895b6d37783b54796f47c05fcf',
+  ),
+  ModelFile(
+    'voices/hadley.bin',
+    256000,
+    '8daca14dc84a887d7656e96ed7699b4965e14cecc51ec8932f7ce0216dba6bd1',
+  ),
+  ModelFile(
+    'voices/delia.bin',
+    256000,
+    'a58d985166240ded4aaf37a4cbd9a7d54cc7abbaabc99d1aeec7c8c64dce6e83',
+  ),
+  ModelFile(
+    'voices/easton.bin',
+    256000,
+    '1d6ec67cbd3a45b2bacf84ff7ddfb184fd9e8467c2204f2eac0f4975c354b66b',
+  ),
+  ModelFile(
+    'voices/micah.bin',
+    256000,
+    '171982b53e35012f8da3a3c6e1d80d9c27b071d518f82a0b49d9bd008ad6b585',
+  ),
+  ModelFile(
+    'voices/trevor.bin',
+    256000,
+    'a450fdee85078a82a9b696db7911ae0ee901f453b744d2b20c4b7b4e25253b19',
+  ),
+  ModelFile(
+    'voices/russell.bin',
+    256000,
+    '4037ad8feb90e1bb31364499b2536ee65c5fa6e003ecc513691eff3fa432bbbd',
+  ),
+  ModelFile(
+    'voices/preston.bin',
+    256000,
+    'ef71231f43264beba629d45367e72f7a654aa4bcf82affd582b6cb33ff66fbb5',
+  ),
+  ModelFile(
+    'voices/miles.bin',
+    256000,
+    '5d5f3101074c51ce9767f8d06023c8b113176843c4b6d0f05adc2b2ace1c54b9',
+  ),
+  ModelFile(
+    'voices/sterling.safetensors',
+    256136,
+    '0447c106505097813fd0101518973934e288341b187adbfb2d0bf9b4c9a0c02e',
+    remotePath: '6MFfc37kq0sBjBjy.safetensors',
+    source: _phononVoiceSource,
+  ),
+  ModelFile(
+    'voices/marlowe.safetensors',
+    256136,
+    'f739e8c4c76ee7f92e7c94a82002748c8cd22e99582ac49f7b9b94cd63786e18',
+    remotePath: 'Bla6SbVMczYnOhfK.safetensors',
+    source: _phononVoiceSource,
+  ),
+  ModelFile(
+    'voices/brooklyn.safetensors',
+    256136,
+    'b7bf782fc1bc8b4f6200becee34d2b40f97a11bdcea0d0385e0880a3d70fda8f',
+    remotePath: 'D6COLz20Hw7uh3UK.safetensors',
+    source: _phononVoiceSource,
+  ),
+  ModelFile(
+    'voices/maeve.bin',
+    256000,
+    'f5581b59b128c069b6f65010478bc0f7cdcfdbca9c41da4c8ab1df186b0d9c81',
+  ),
+  ModelFile(
+    'voices/pippa.bin',
+    256000,
+    '95cf70ec36888b5a761715ae6be81a9738a4faa28ddb1f741f18b587370f0486',
+  ),
+  ModelFile(
+    'voices/elodie-rose.bin',
+    256000,
+    'b21530163c4dd3ebd65e5a0e05ff0681c44dfc03b3c17838ef4e7e0633116679',
+  ),
+  ModelFile(
+    'voices/imogen.bin',
+    256000,
+    '9ae0b9b4f3d9bd80e068e735adac7e1e79fc6b2d879c2929b8e605a95afda191',
+  ),
+  ModelFile(
+    'voices/lottie.bin',
+    256000,
+    '89ff57a0891ad2c92679d038b94a60e01062e715abffbef9899ddcedcfdc5f4c',
+  ),
+  ModelFile(
+    'voices/alfie.bin',
+    256000,
+    '240858265813383707dd94a5ab3bcce66c3642bc7625042998f91e9b28cb385d',
+  ),
+  ModelFile(
+    'voices/hugh.bin',
+    256000,
+    '73637da539f9c80907b06d9598a7f049e595602c25e865f644a9e59348f3a00c',
+  ),
+  ModelFile(
+    'voices/edwin.bin',
+    256000,
+    '79e5309186a7d47bc786039acd00165b0828f7a7c3efa1af926edcb38c876804',
+  ),
+  ModelFile(
+    'voices/spencer.bin',
+    256000,
+    'c45461c8bae39036d5e3cf70b05efa2e01078bb61a908e1df5fa6226179735e2',
+  ),
+  ModelFile(
+    'voices/toby.bin',
+    256000,
+    '0ace384799cfafdf12d96e55684f101d4c7bc891d56991e00dfa9501fea3f972',
+  ),
+  ModelFile(
+    'voices/teddy.bin',
+    256000,
+    'd65657590a92284fafbcf04265760d633bd746cd312f2d8d69fcb2c354a50c32',
+  ),
+  ModelFile(
+    'voices/bryony.bin',
+    256000,
+    '6e8274a11440a307ddda3d1f6b16c6b7c5ecb5d14c3db2118215428958c3d273',
+  ),
+  ModelFile(
+    'voices/reuben.safetensors',
+    256136,
+    'dc537478eaadc1a5257fcda2e3501ab81e14c111a5d95a5838f350db2afd0f1a',
+    remotePath: 'CF0NgaMwHMMrHZn0.safetensors',
+    source: _phononVoiceSource,
+  ),
+  ModelFile(
+    'voices/tilly.safetensors',
+    256136,
+    '1825368996affd46d115dc77a8e3b0b07dbc375e86109f8e3db44897d842c079',
+    remotePath: '4rdlkbxRv4m3UQTW.safetensors',
+    source: _phononVoiceSource,
+  ),
+  ModelFile(
+    'voices/captain-silas-blackwater.bin',
+    256000,
+    '9ff9c4a9a7af69d509c22711ce2a8113cd737ac5152e510369902d04999989d4',
+  ),
+  ModelFile(
+    'voices/morwenna-of-the-deep.bin',
+    256000,
+    'b7a597a29a973c19acce9992a42a8756e6638d5b5520e7762b1987fcf7d6a3d7',
+  ),
+  ModelFile(
+    'voices/old-mortlake.bin',
+    256000,
+    '3510e449a71f613294627d73c8be248c9eb27204ed2127bf0d0c1c634e2e5927',
+  ),
+  ModelFile(
+    'voices/azgorath.bin',
+    256000,
+    'b80cdf3ad2746f386752bac32b418fde76fb4908af8dd170cab8a33f353cbc7e',
+  ),
+  ModelFile(
+    'voices/fennick-the-young-elf.bin',
+    256000,
+    '9db5eaa9bf8f237c328de91f91d04dc17e732a4b433a88f4a42fee00929d087a',
+  ),
+  ModelFile(
+    'voices/the-thing-under-the-stairs.bin',
+    256000,
+    'eb20c1302350a8681ab27246818081261855d3dec14e917ee56a309a27872b4e',
+  ),
+  ModelFile(
+    'voices/vyrmathrax-the-ancient.bin',
+    256000,
+    '5a68d564c37c487e232a425065c79ffb714ac2ba32e56efdbeef0c6e4095e364',
+  ),
+  ModelFile(
+    'voices/grub-the-ogre.bin',
+    256000,
+    '912767968d9fbe64ae3a2b726bc6a9cd2a61df26a95eda288c438803da59d220',
+  ),
+  ModelFile(
+    'voices/master-aldric.bin',
+    256000,
+    '768d9e568addbe782186f660fc04f6857abe15dcdc68c05c418621cd0fe914de',
+  ),
+  ModelFile(
+    'voices/the-snow-queen.bin',
+    256000,
+    '85e858af7b4af34bbf99d62657f61060ea6e9205ce69808a8a2a3c06bd6e5b7f',
+  ),
+  ModelFile(
+    'voices/sir-bramwell.bin',
+    256000,
+    'c43dbc01176180aaf82224db1dd0af710c8c7e8d0e914c8d87e8f1581a9cca34',
+  ),
+  ModelFile(
+    'voices/fairy-godmother.bin',
+    256000,
+    '1d02282f9dba3d0a3d9e0dcb53c767c5bdc09f7f54f2dc6dc17e513086a1a4f7',
   ),
 ];

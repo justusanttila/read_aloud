@@ -8,6 +8,8 @@ import 'package:path/path.dart' as p;
 import 'package:read_aloud/read_aloud.dart';
 import 'package:read_aloud/src/chatterbox/chatterbox_text.dart';
 import 'package:read_aloud/src/chatterbox/sound_picker.dart';
+import 'package:read_aloud/src/phonon/phonon_engine.dart';
+import 'package:read_aloud/src/phonon/phonon_text.dart';
 import 'package:read_aloud/src/runtime/neural_runtime.dart';
 import 'package:read_aloud/src/supertonic/supertonic_text.dart';
 
@@ -49,13 +51,13 @@ class _Runtime implements NeuralRuntime {
 
   @override
   Future<Tensor> floats(Float32List values, List<int> shape) async {
-    expect(values.length, shape.reduce((a, b) => a * b));
+    expect(values.length, shape.fold(1, (a, b) => a * b));
     return _Tensor(values, this);
   }
 
   @override
   Future<Tensor> integers(Int64List values, List<int> shape) async {
-    expect(values.length, shape.reduce((a, b) => a * b));
+    expect(values.length, shape.fold(1, (a, b) => a * b));
     return _Tensor(values, this);
   }
 }
@@ -207,6 +209,136 @@ void main() {
     );
   });
 
+  test(
+    'Phonon goes on from the voice, frame after frame, to the end',
+    () async {
+      await write('phonon/tokenizer.json', utf8.encode(_phononTokenizer));
+      await write(
+        'phonon/voices/freya.bin',
+        Float32List(2 * 512).buffer.asUint8List(),
+      );
+      runtime.replies['text_conditioner.onnx'] = (_) => {
+        'inputs_embeds': [71],
+        'bos_embeds': [72],
+      };
+      var step = 0;
+      runtime.replies['flow_lm_main.onnx'] = (_) {
+        step++;
+        return {
+          'hidden': [step],
+          // The voice, the text, and then sure of the end at the third frame.
+          'eos_logit': [step == 5 ? 5 : 0],
+          for (var layer = 0; layer < 6; layer++)
+            for (final part in ['key', 'value']) 'present.$layer.$part': [step],
+        };
+      };
+      runtime.replies['flow_lm_flow.onnx'] = (inputs) => {
+        'latent': List.filled(32, inputs['hidden']!.single),
+        'next_embeds': [100 + inputs['hidden']!.single],
+      };
+      runtime.replies['mimi_decoder.onnx'] = (_) => {
+        'audio': List.filled(1000, 0.5),
+        'next_offset': [0],
+      };
+      final engine = await SpeechEngine.open(
+        SpeechModel.phonon,
+        ModelStore(root),
+        runtime: runtime,
+      );
+
+      final audio = await engine.speak('hi', voice: 'freya', speed: 9);
+
+      List<Map<String, List<num>>> runsOf(String name) => [
+        for (final (run, inputs) in runtime.runs)
+          if (run == name) inputs,
+      ];
+      final heard = runsOf('flow_lm_main.onnx');
+      expect(
+        [for (final inputs in heard.skip(1)) inputs['inputs_embeds']!.single],
+        // A short text gets three frames after the end.
+        [71, 72, 103, 104, 105, 106, 107],
+      );
+      expect(
+        [
+          for (final inputs in heard.skip(1))
+            inputs['past_key_values.5.value']!.single,
+        ],
+        [1, 2, 3, 4, 5, 6, 7],
+      );
+      expect(runsOf('text_conditioner.onnx').single['input_ids'], [3, 4, 2]);
+      final fastest = -1.2 * log(SpeechModel.phonon.fastest);
+      expect(
+        runsOf('flow_lm_flow.onnx').first['duration_delta']!.single,
+        closeTo(fastest, 1e-6),
+        reason: 'no faster than the model can say it',
+      );
+      expect(runsOf('mimi_decoder.onnx').single['latent'], hasLength(6 * 32));
+      expect(audio!.samples.first, 0, reason: 'the click is faded out');
+      expect(audio.samples.last, 0.5);
+
+      runtime.runs.clear();
+      await engine.speak('hi', voice: 'freya');
+      expect(runsOf('flow_lm_main.onnx').first['past_key_values.0.key'], [
+        1,
+      ], reason: 'the voice is heard only once');
+      expect(await engine.speak('“…”', voice: 'freya'), isNull);
+
+      await engine.close();
+      expect(runtime.held, 0, reason: 'everything is given back');
+    },
+  );
+
+  test('Phonon takes a voice in as its makers publish it', () {
+    // Two frames; the first of the 512 numbers is 1 and 2, the last 3 and 4.
+    final header = utf8.encode(
+      '{"speaker_wavs": {"dtype": "F32", "shape": [1, 512, 2], '
+      '"data_offsets": [0, 4096]}}',
+    );
+    final values = Float32List(1024)
+      ..setAll(0, [1, 2])
+      ..setAll(1022, [3, 4]);
+    final file = BytesBuilder()
+      ..add(
+        (ByteData(
+          8,
+        )..setUint64(0, header.length, Endian.little)).buffer.asUint8List(),
+      )
+      ..add(header)
+      ..add(values.buffer.asUint8List());
+    // The upper half of 1.0 where the first number is made from the last, and
+    // of 2.0 where the second is made from the first.
+    final weights = Uint16List(512 * 512);
+    weights[511] = 0x3f80;
+    weights[512] = 0x4000;
+
+    final voice = phononVoice(file.toBytes(), weights.buffer.asUint8List());
+
+    expect(voice.sublist(0, 3), [3, 2, 0]);
+    expect(voice.sublist(512, 515), [4, 4, 0]);
+  });
+
+  test('Phonon gets plain words and rests it knows', () {
+    expect(phononText('“wait—” she said—oh…'), '"wait," she said, oh.');
+    expect(
+      phononText('He was gone; the door (oak) was shut'),
+      'He was gone, the door, oak, was shut.',
+    );
+    expect(phononText('“No!”'), '"No!');
+    expect(phononText('Ryūnosuke~ ♥ ran'), 'Ryunosuke ran.');
+    expect(phononText('Noooo way'), 'No way.');
+    expect(
+      phononText(r'1,250 coins, 21st, $5 million, £1 at 10:30, 10–12 men.'),
+      'One thousand two hundred fifty coins, twenty-first, '
+      'five million dollars, one pound at 10:30, ten to twelve men.',
+    );
+  });
+
+  test('Phonon splits words into the likeliest pieces it knows', () {
+    final tokenizer = PhononTokenizer.decode(_phononTokenizer);
+    expect(tokenizer.encode('Hi.'), [3, 4, 2]);
+    expect(tokenizer.encode('i é'), [1, 4, 1, 5, 6]);
+  });
+
   test('Chatterbox picks sound after sound until the voice ends', () async {
     await write('chatterbox-turbo/tokenizer.json', utf8.encode(_tokenizer));
     await write(
@@ -293,4 +425,12 @@ const _tokenizer = '''
            "merges": ["H i"]},
  "added_tokens": [{"id": 8, "content": "[laugh]"},
                   {"id": 9, "content": "<|endoftext|>"}]}
+''';
+
+/// "▁Hi" has a piece, but the two shorter ones are likelier together.
+const _phononTokenizer = '''
+{"model": {"unk_id": 0, "vocab": [
+  ["<unk>", 0], ["▁", -3], [".", -2], ["▁H", -2], ["i", -2],
+  ["<0xC3>", -9], ["<0xA9>", -9], ["▁Hi", -5]
+]}}
 ''';

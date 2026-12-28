@@ -6,6 +6,7 @@ import 'english/pronouncer.dart';
 import 'files/model_store.dart';
 import 'files/speech_model.dart';
 import 'kokoro/kokoro_engine.dart';
+import 'phonon/phonon_engine.dart';
 import 'runtime/neural_runtime.dart';
 import 'runtime/onnx_runtime.dart';
 import 'supertonic/supertonic_engine.dart';
@@ -60,7 +61,8 @@ abstract class SpeechMaker {
 
   /// Makes the audio of one sentence, or null when nothing in it can be read
   /// aloud. A [speed] of 1 is the model's normal pace, and the only one of a
-  /// model without [hasSpeed]. [steps] is how many times a model that refines
+  /// model without [hasSpeed]; some keep to a narrower range
+  /// ([SpeechModel.slowest], [SpeechModel.fastest]). [steps] is how many times a model that refines
   /// its sound does so, null for the model's usual number
   /// ([SpeechModel.usualSteps]); the other models don't use it.
   Future<SpeechAudio?> speak(
@@ -106,6 +108,13 @@ abstract class SpeechEngine implements SpeechMaker {
         );
       case SpeechModelKind.chatterbox:
         return ChatterboxEngine.open(
+          model,
+          directory,
+          runtime: runtime,
+          threads: threads,
+        );
+      case SpeechModelKind.phonon:
+        return PhononEngine.open(
           model,
           directory,
           runtime: runtime,

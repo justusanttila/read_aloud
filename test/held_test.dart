@@ -81,6 +81,22 @@ void main() {
     );
   });
 
+  test('the voice keeps its pitch all through, without a jump', () {
+    final held = hold(_voice([200]), letters: 6).samples;
+    int? last;
+    var waves = 0;
+    for (var i = 1; i < held.length; i++) {
+      if (held[i - 1] >= 0 || held[i] < 0) continue;
+      final loudest = held.sublist(i, min(i + 60, held.length)).reduce(max);
+      if (loudest > 0.05 && last != null) {
+        expect(i - last, closeTo(_rate / 200, 6), reason: 'at $i');
+        waves++;
+      }
+      last = i;
+    }
+    expect(waves, greaterThan(100));
+  });
+
   test('only the right vowel is held, and never a hiss', () {
     final voice = _voice([200, 200], hisses: true);
     final usual = _swells(voice);

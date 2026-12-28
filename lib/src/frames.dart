@@ -27,15 +27,7 @@ void fadeIn(Float32List samples, int length) {
 /// [samples] made [length] long at the same pitch: short overlapping pieces
 /// are laid closer together or further apart, each taken from where it best
 /// goes on from the one before.
-///
-/// [sourceOf] says which sample belongs at each place, when some parts are to
-/// change more than others.
-Float32List lasting(
-  Float32List samples,
-  int length,
-  int rate, {
-  int Function(int to)? sourceOf,
-}) {
+Float32List lasting(Float32List samples, int length, int rate) {
   final step = rate ~/ 50;
   final reach = rate ~/ 100;
   if (samples.length == length || samples.length < 4 * step || length < step) {
@@ -48,7 +40,7 @@ Float32List lasting(
   // Where the sound would go on by itself after the last piece.
   var next = step;
   for (var to = step; to < length; to += step) {
-    final wanted = sourceOf?.call(to) ?? to * samples.length ~/ length;
+    final wanted = to * samples.length ~/ length;
     var from = wanted;
     var best = double.negativeInfinity;
     for (var i = max(0, wanted - reach); i <= wanted + reach; i += 2) {

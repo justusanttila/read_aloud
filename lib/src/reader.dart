@@ -48,8 +48,8 @@ class SpeechReader {
   /// made while the last is with the listener. Pausing the subscription stops
   /// it after the sentence being made, and cancelling ends it there.
   ///
-  /// [pauses] makes the rests at full stops, ellipses, dashes and paragraphs
-  /// longer or shorter; 1 is the usual length.
+  /// [pauses] makes the rests at full stops, ellipses, dashes, wide gaps and
+  /// paragraphs longer or shorter; 1 is the usual length.
   ///
   /// The voices in [crowd] together read what several people say at once: what
   /// stands in stacked quotes or beside "(4 people)", which is left out
@@ -86,12 +86,11 @@ class SpeechReader {
         crowd.length < 2 ? const [] : crowdLinesIn(text),
         fits,
       ))
-        for (final part
-            in engine.stopsAtEllipsis
-                ? [sentence]
-                : cutAtEllipses(text, sentence))
-          for (final piece in cutToFit(text, part, fits))
-            (piece, voices: voices, endsSentence: ends.contains(piece.end)),
+        for (final line in cutAtGaps(text, sentence))
+          for (final part
+              in engine.stopsAtEllipsis ? [line] : cutAtEllipses(text, line))
+            for (final piece in cutToFit(text, part, fits))
+              (piece, voices: voices, endsSentence: ends.contains(piece.end)),
     ].iterator;
 
     Future<SpeechAudio?> speak(TextSentence piece, String voice) async {

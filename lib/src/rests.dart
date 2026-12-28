@@ -13,6 +13,9 @@ enum Rest {
   dash(0.38),
   sentence(0.42),
 
+  /// A wide gap between words, as in "Day 3    Noon    The gate".
+  gap(0.42),
+
   /// An ellipsis the sentence goes on after.
   hesitation(0.5),
   ellipsis(0.7);
@@ -30,6 +33,15 @@ const _cut = 0.2;
 
 final _marks = RegExp(
   '(?<dots>\\.{2,}|…+)|(?<dash>[—―]|--)|(?<end>[.!?。！？]+)|(?<colon>[;:])|,',
+);
+
+/// Several spaces between two words of a line, or a wide one. After a mark
+/// they only set apart what the mark already does.
+final _gap = RegExp(
+  '(?<=[\\p{L}\\p{N}][”"’\'»)\\]」』]*)'
+  '(?:[^\\S\\r\\n]*[\\t\u2002\u2003\u3000][^\\S\\r\\n]*|[^\\S\\r\\n]{2,})'
+  '(?=[“"‘\'«(\\[「『]*[\\p{L}\\p{N}])',
+  unicode: true,
 );
 final _closing = RegExp('[”"’\'»)\\]」』]*');
 final _lowercase = RegExp(r'^[^\S\r\n]*\p{Ll}', unicode: true);
@@ -68,6 +80,21 @@ List<(int, Rest)> restsIn(String text) {
   return rests;
 }
 
+/// Cuts the sentence at [sentence] at each wide gap in it. The models read a
+/// gap like any other space, and don't always rest at a comma put there.
+List<TextSentence> cutAtGaps(String text, TextSentence sentence) {
+  final pieces = <TextSentence>[];
+  var start = sentence.start;
+  for (final gap in _gap.allMatches(sentence.of(text))) {
+    pieces.add(TextSentence(start, sentence.start + gap.start));
+    start = sentence.start + gap.end;
+  }
+  return [
+    ...pieces,
+    TextSentence(start, sentence.end, endsParagraph: sentence.endsParagraph),
+  ];
+}
+
 /// Cuts the sentence at [sentence] after each ellipsis in it.
 List<TextSentence> cutAtEllipses(String text, TextSentence sentence) {
   final pieces = <TextSentence>[];
@@ -102,6 +129,7 @@ double restAfter(
   // "Yes!" they shouted.
   if (!endsSentence && mark == Rest.sentence) mark = Rest.comma;
   final seconds = mark?.seconds ?? 0;
+  if (_gap.matchAsPrefix(text, piece.end) != null) return Rest.gap.seconds;
   if (!endsSentence) return max(seconds, _cut);
   final rest = max(seconds, Rest.sentence.seconds);
   return piece.endsParagraph ? rest + _paragraph : rest;

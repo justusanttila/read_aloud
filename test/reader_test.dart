@@ -58,6 +58,16 @@ void main() {
     },
   );
 
+  test('a line set apart with wide gaps is read piece by piece', () async {
+    const text = 'Day 37\u3000Noon\u3000\u3000Omui Town\nEight.';
+    final engine = _Engine()..stopsAtEllipsis = true;
+    final sentences = await SpeechReader(
+      engine,
+    ).read(text, voice: 'v').toList();
+    expect(engine.read, ['Day 37', 'Noon', 'Omui Town', 'Eight.']);
+    expect(sentences[2].pauseAfter, greaterThan(sentences[1].pauseAfter));
+  });
+
   test('a voice that runs through an ellipsis is stopped at it', () async {
     const text = 'I… know. “No…” Yes.';
     Future<List<SpokenSentence>> read(_Engine engine) =>

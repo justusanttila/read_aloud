@@ -94,6 +94,16 @@ void main() {
     expect(say('"Well" - he said--"no..."'), matches('^“.*” — .*—“.*…”\$'));
   });
 
+  test('a quote after a dash closes the one that is open', () {
+    expect(say('"To—" ah, "no"'), matches('^“.*—” .*, “.*”\$'));
+  });
+
+  test('a word drawn out sounds like the word', () {
+    expect(say('Nooooo!'), say('No!'));
+    expect(say('AAAAAH!'), say('Ah!'));
+    expect(say('Goooood, freeee.'), say('Good, free.'));
+  });
+
   group('with the guesser', () {
     late EnglishPronouncer guessing;
     setUpAll(() {
@@ -111,6 +121,14 @@ void main() {
       expect(guesser.guess('Vorngard'), 'vˈɔɹŋɡəɹd');
       expect(guesser.guess("Kael'thir"), 'kˈiləθˌɪɹ');
       expect(guesser.guess('Merryweather'), 'mˌɛɹiwˈɛðəɹ');
+    });
+
+    test('screams and cries are not spelled out', () {
+      String say(String text) => guessing.pronounce(text).symbols;
+      expect(say('Gyaaaaaah!'), 'ɡjˈɑ!');
+      expect(say('giguuguggugiiii'), 'ɡˌiɡuɡuɡˈuɡi');
+      expect(say('Ei!'), 'ˈA!');
+      expect(say('Gwaaaaaaaah!'), 'ɡwˈɑ!');
     });
 
     test('unknown words are read, and reported as guesses', () {

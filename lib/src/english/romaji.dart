@@ -27,15 +27,22 @@ const _vowels = {
   'uu': 'u', 'ei': 'A', 'ee': 'A', 'o': 'O', 'oo': 'O', 'ou': 'O',
 };
 
+/// Cries of one syllable that translations leave as they are.
+const _cries = {'ei', 'kya', 'kyaa', 'gya', 'gyaa', 'nya', 'nyaa', 'ryaa'};
+
 /// How the vowels that differ are written for a British voice.
 const _british = {'ɑ': 'ɑː', 'u': 'uː', 'O': 'Q'};
 
 /// How an English narrator would say a Japanese name such as "Shirogane",
 /// in Kokoro's symbols, or null when [word] isn't spelled like one from end
 /// to end. English spelling rules would make "shy-ro-gain" of it.
+///
+/// A single syllable is as likely to be anything else, so it is only read
+/// with [evenShort], or when it is a cry such as "Ei!".
 String? pronounceRomaji(
   String word, {
   EnglishAccent accent = EnglishAccent.american,
+  bool evenShort = false,
 }) {
   final text = word.toLowerCase();
   final syllables = <(String, String)>[];
@@ -61,9 +68,9 @@ String? pronounceRomaji(
       sound + (closing == null ? '' : (velar ? 'ŋ' : 'n')),
     ));
   }
-  // One syllable is as likely to be anything else.
-  if (syllables.length < 2) return null;
-  final strong = syllables.length - 2;
+  if (syllables.isEmpty) return null;
+  if (syllables.length < 2 && !evenShort && !_cries.contains(text)) return null;
+  final strong = syllables.length < 2 ? 0 : syllables.length - 2;
   final result = StringBuffer();
   for (final (i, (start, rest)) in syllables.indexed) {
     final stress = i == strong ? 'ˈ' : (i == 0 && strong > 1 ? 'ˌ' : '');

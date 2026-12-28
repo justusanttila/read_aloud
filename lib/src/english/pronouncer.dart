@@ -3,6 +3,7 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import 'accent.dart';
 import 'dictionary.dart';
 import 'numbers.dart';
+import 'romaji.dart';
 import 'word_guesser.dart';
 
 /// A word the voice skips: the dictionary doesn't have it, and it can't be
@@ -107,6 +108,12 @@ const _plain = {
 };
 final _doubled = RegExp(r'([bcdgklmnprstvxz])\1ing$|cking$');
 
+/// The same letter three times or more: no word has that, only one drawn out
+/// in a shout.
+final _drawnOut = RegExp(r'(\p{L})\1{2,}', unicode: true, caseSensitive: false);
+final _doubleConsonant = RegExp(r'([bdfgjlmnrvz])\1');
+final _lastH = RegExp(r'(?<=[aeiou])h+$');
+
 /// Turns English into sound symbols by looking each word up, following the
 /// rules of Misaki, which Kokoro was trained with. This is the basic lookup:
 /// it doesn't look at a word's part of speech. Words it can't find are guessed, or left out without a [guesser]; it reports
@@ -170,10 +177,11 @@ class EnglishPronouncer {
       var end = piece.start + whole.length;
       for (final word in piece.words.reversed) {
         final start = end - word.length;
-        var sound = _word(word, next);
+        final isShout = _drawnOut.hasMatch(word);
+        var sound = isShout ? _knownShout(word, next) : _word(word, next);
         if (sound == null) {
           final name = _withoutEnding(word);
-          final guess = _guess(name);
+          final guess = isShout ? _guessShout(name) : _guess(name);
           if (guess == null) {
             unread.add(UnreadWord(name, start));
           } else {
@@ -203,6 +211,35 @@ class EnglishPronouncer {
   /// Two of Misaki's sounds are written differently for Kokoro.
   static String _forKokoro(String symbols) =>
       symbols.replaceAll('ɾ', 'T').replaceAll('ʔ', 't');
+
+  /// The sound of "Nooooo" or "Goood", when it is a word drawn out.
+  String? _knownShout(String word, _Next next) {
+    final lower = word.toLowerCase();
+    for (final letters in [r'$1$1', r'$1']) {
+      final short = lower.replaceAllMapped(
+        _drawnOut,
+        (match) => letters.replaceAll(r'$1', match[1]!),
+      );
+      if (dictionary.has(short)) return _word(short, next);
+    }
+    return null;
+  }
+
+  /// The sound of a scream such as "Gyaaaaah": what is left of it without the
+  /// letters that only make it longer.
+  String? _guessShout(String word) {
+    if (guesser == null) return null;
+    final lower = _bare(word).toLowerCase();
+    final short = lower.replaceAllMapped(_drawnOut, (match) => match[1]!);
+    return pronounceRomaji(
+          short
+              .replaceAllMapped(_doubleConsonant, (match) => match[1]!)
+              .replaceAll(_lastH, ''),
+          accent: accent,
+          evenShort: true,
+        ) ??
+        _guess(short);
+  }
 
   String? _guess(String word) {
     final guesser = this.guesser;
@@ -259,6 +296,8 @@ class EnglishPronouncer {
     final pieces = <_Piece>[];
     final tokens = _token.allMatches(text).toList();
     var quoteOpens = true;
+    // Whether a straight quote was opened and not closed yet.
+    var isOpen = false;
     for (var i = 0; i < tokens.length; i++) {
       final token = tokens[i];
       final value = token[0]!;
@@ -291,6 +330,7 @@ class EnglishPronouncer {
       } else if (token.namedGroup('space') != null) {
         pieces.add(_Piece.symbols(' '));
         quoteOpens = true;
+        if (value.contains('\n')) isOpen = false;
       } else {
         final spaced =
             i > 0 &&
@@ -352,7 +392,11 @@ class EnglishPronouncer {
           _ => '',
         };
         pieces.add(_Piece.symbols(symbols));
-        quoteOpens = '“(—'.contains(symbols) && symbols.isNotEmpty;
+        if (value == '"') isOpen = symbols == '“';
+        // After a dash one opens, unless it closes "To—".
+        quoteOpens =
+            '“('.contains(symbols) && symbols.isNotEmpty ||
+            symbols == '—' && !isOpen;
       }
     }
     return pieces;

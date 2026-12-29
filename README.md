@@ -103,6 +103,10 @@ and says which one the voice is at. `wavBytes` makes a WAV file instead. The
 player needs no codecs, so an app that plays nothing else with flutter_soloud
 can leave them out of its build, as `example/pubspec.yaml` does.
 
+A word that any voice says wrong can be written out in plain letters:
+`RespellingMaker(maker, Respellings({'Omui': 'oh-moo-ee'}))` reads "Omui-sama"
+and "Omui's" that way too. Put it around the maker of a `SpeechMemory`.
+
 `SpeechMemory` keeps the last ten minutes or so of audio, so that going back
 in the text needs no waiting: read from `memory.over(engine, name: ...)`.
 

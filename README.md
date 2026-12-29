@@ -83,10 +83,10 @@ The rests at full stops, ellipses, dashes and paragraphs are set in
 them all longer or shorter.
 
 Novels put """stacked quotes""" around what several people say at once, or
-write "(4 people)" beside usual ones, which isn't read out. Given
-a `crowd`, which `crowdFor(voices, narrator)` chooses, up to three voices read
-that together, and the narrator reads the rest. Each voice is made by itself,
-so a service is paid for each.
+write "(4 people)" beside usual ones, which isn't read out. The voice reads
+that up to three times, each time a little differently and a little higher or
+lower, and the readings are heard together. A service is asked once, and only
+the pitch differs.
 
 Words the dictionary lacks are guessed. An app can do better with a language
 model: `unknownWordsIn` finds them, `readingInstructions` and `askForReadings`
@@ -102,6 +102,10 @@ of `steps`: more take longer and sound cleaner. Kokoro has none.
 and says which one the voice is at. `wavBytes` makes a WAV file instead. The
 player needs no codecs, so an app that plays nothing else with flutter_soloud
 can leave them out of its build, as `example/pubspec.yaml` does.
+
+A word that any voice says wrong can be written out in plain letters:
+`RespellingMaker(maker, Respellings({'Omui': 'oh-moo-ee'}))` reads "Omui-sama"
+and "Omui's" that way too. Put it around the maker of a `SpeechMemory`.
 
 `SpeechMemory` keeps the last ten minutes or so of audio, so that going back
 in the text needs no waiting: read from `memory.over(engine, name: ...)`.

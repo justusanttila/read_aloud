@@ -95,11 +95,15 @@ class SupertonicEngine extends SpeechEngine {
       text.length <= _maxCharacters;
 
   @override
+  bool get variesByTake => true;
+
+  @override
   Future<SpeechAudio?> speak(
     String text, {
     required String voice,
     double speed = 1,
     int? steps,
+    int take = 0,
   }) async {
     final rounds = steps ?? model.usualSteps!;
     if (rounds < 1) throw RangeError.range(rounds, 1, null, 'steps');
@@ -148,7 +152,7 @@ class SupertonicEngine extends SpeechEngine {
       });
       final length = (samples / _settings.samplesPerFrame).ceil();
       var sound = await hold(
-        _runtime.floats(_noise(_settings.channels * length), [
+        _runtime.floats(_noise(_settings.channels * length, take), [
           1,
           _settings.channels,
           length,
@@ -185,10 +189,10 @@ class SupertonicEngine extends SpeechEngine {
   Future<Tensor> _number(int value) =>
       _runtime.floats(Float32List.fromList([value.toDouble()]), [1]);
 
-  /// The same noise every time, so a sentence sounds the same each time it
+  /// The same noise every time, so a take sounds the same each time it
   /// is read.
-  static Float32List _noise(int count) {
-    final random = Random(1);
+  static Float32List _noise(int count, int take) {
+    final random = Random(1 + take);
     final values = Float32List(count);
     for (var i = 0; i < count; i++) {
       values[i] =

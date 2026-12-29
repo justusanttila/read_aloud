@@ -92,12 +92,17 @@ class OnlineSpeech implements SpeechMaker {
   @override
   String soundOf(String text, {required String voice}) => text;
 
+  /// Each reading would be paid for, and many services give the same again.
+  @override
+  bool get variesByTake => false;
+
   @override
   Future<SpeechAudio?> speak(
     String text, {
     required String voice,
     double speed = 1,
     int? steps,
+    int take = 0,
   }) async {
     if (!text.contains(RegExp(r'[\p{L}\p{N}]', unicode: true))) return null;
     final speeds = model.speeds;

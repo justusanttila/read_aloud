@@ -137,20 +137,24 @@ class PocketEngine extends SpeechEngine {
       _tokenizer.encode(pocketText(text)).length <= _maxTokens;
 
   @override
+  bool get variesByTake => true;
+
+  @override
   Future<SpeechAudio?> speak(
     String text, {
     required String voice,
     double speed = 1,
     int? steps,
-  }) => speakHeld(text, (part) => _say(part, voice));
+    int take = 0,
+  }) => speakHeld(text, (part) => _say(part, voice, take));
 
-  Future<SpeechAudio?> _say(String text, String voice) async {
+  Future<SpeechAudio?> _say(String text, String voice, int take) async {
     final tidy = pocketText(text);
     if (!tidy.contains(RegExp(r'[\p{L}\p{N}]', unicode: true))) return null;
     final heard = _voices[voice] ??= await _hear(voice);
     final List<double> frames;
     try {
-      frames = await _frames(tidy, heard);
+      frames = await _frames(tidy, heard, take);
     } finally {
       await Future.wait(_leaving);
       _leaving.clear();
@@ -161,10 +165,10 @@ class PocketEngine extends SpeechEngine {
   }
 
   /// The frames that say [text], one after another in one row of numbers.
-  Future<List<double>> _frames(String text, PocketVoice voice) async {
+  Future<List<double>> _frames(String text, PocketVoice voice, int take) async {
     final tokens = _tokenizer.encode(text);
-    // The same chances every time, so a sentence always sounds the same.
-    final chance = Random(1);
+    // The same chances every time, so a take always sounds the same.
+    final chance = Random(1 + take);
     final frames = <double>[];
     final most = ((tokens.length / 3 + 2) * _framesPerSecond).ceil();
     // A short text ends more abruptly, so it is given longer.

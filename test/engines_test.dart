@@ -333,6 +333,17 @@ void main() {
       'He was gone, the door, oak, was shut.',
     );
     expect(phononText('“No!”'), '"No!');
+    expect(
+      phononText('A size S... Or maybe M. I can’t decide.'),
+      "A size ess. Or maybe em. I can't decide.",
+    );
+    expect(phononText('Mmm, nice. Hmm? Nn.'), 'Hm, nice. Hm? Hm.');
+    expect(phononText('“Mm-hmm,” I said. Mhm!'), '"Hm, hm," I said. Hm, hm!');
+    expect(phononText('Nngh, damnnn, yummm.'), 'Ugh, damn, yumm.');
+    expect(phononText('N-No, a 5 mm M-Mm'), contains('mm'));
+    expect(phononText('But I... I ate it.'), 'But eye. I ate it.');
+    expect(phononText('It was I. W... what?'), 'It was I. W. what?');
+    expect(phononText('J. Smith took plan B.'), 'J. Smith took plan B.');
     expect(phononText('Ryūnosuke~ ♥ ran'), 'Ryunosuke ran.');
     expect(phononText('Noooo way'), 'No way.');
     expect(
@@ -341,7 +352,7 @@ void main() {
     );
     expect(
       phononText('BOOOOM! Wooosh, eeeek, yeees, hmmmm, soooo looong'),
-      'BOoM! Woosh, eek, yes, hmm, so long.',
+      'BOoM! Woosh, eek, yes, hm, so long.',
     );
     expect(
       phononText('Ufufufu. "Hehehe!" Fu fu fu, kukuku, nihihi, ohohoho'),
@@ -353,6 +364,17 @@ void main() {
       phononText('He heard the hi-hi of a cuckoo. Hahaha! Hohenheim, Fuji'),
       'He heard the hi-hi of a cuckoo. Hahaha! Hohenheim, Fuji.',
     );
+    // The hyphen was read out as "dash", and "Lv" as "Liv".
+    expect(
+      phononText('I saw omui-sama, Ai‑chan and a half-elf, who re-entered.'),
+      'I saw omui sama, Ai chan and a half elf, who re-entered.',
+    );
+    expect(
+      phononText('Lv.5 vs. Lv 99, LV10, Lvl. 3 and two Lvs. Max Lv. Silver'),
+      'Level five versus level ninety-nine, level ten, level three and two '
+      'levels. Max level. Silver.',
+    );
+    expect(phononText('50 HP, no MP. MPH'), 'Fifty HP, no em pee. MPH.');
     expect(
       phononText('W-What? Th-th-that, I-I... a T-shirt, re-read'),
       'What? that, I. a T-shirt, re-read.',

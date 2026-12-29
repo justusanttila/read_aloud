@@ -4,8 +4,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:read_aloud/read_aloud.dart';
 
-/// Each voice hums at a pitch of its own, some for longer than others.
+/// Hums, a little longer with each take.
 class _Choir implements SpeechMaker {
+  _Choir({this.varies = true});
+
+  final bool varies;
   final said = <String>[];
   var _busy = 0;
   var mostAtOnce = 0;
@@ -15,6 +18,9 @@ class _Choir implements SpeechMaker {
 
   @override
   bool get stopsAtEllipsis => true;
+
+  @override
+  bool get variesByTake => varies;
 
   @override
   bool fits(String text, {required String voice}) => text.length < 300;
@@ -28,12 +34,13 @@ class _Choir implements SpeechMaker {
     required String voice,
     double speed = 1,
     int? steps,
+    int take = 0,
   }) async {
     mostAtOnce = max(mostAtOnce, ++_busy);
     await Future<void>.delayed(Duration.zero);
     _busy--;
-    said.add('$voice: $text');
-    return hum(200 + 100 * voice.length, 1 + voice.length / 10);
+    said.add('$take: $text');
+    return hum(300, 1 + take / 10);
   }
 }
 
@@ -97,21 +104,24 @@ void main() {
   test('the number of speakers is not read out', () async {
     Future<(List<String>, List<SpokenSentence>)> read(String text) async {
       final choir = _Choir();
-      final read = await SpeechReader(
-        choir,
-      ).read(text, voice: 'n', crowd: ['aa', 'bbb']).toList();
+      final read = await SpeechReader(choir).read(text, voice: 'n').toList();
       return (choir.said, read);
     }
 
     final (after, spoken) = await read('"Yes!" (4 people)\nHe sat.');
-    expect(after, ['aa: "Yes!"', 'bbb: "Yes!"', 'n: He sat.']);
+    expect(after, ['0: "Yes!"', '1: "Yes!"', '2: "Yes!"', '0: He sat.']);
     expect(spoken[0].pauseAfter, spoken[1].pauseAfter, reason: 'paragraph');
     final (told, _) = await read('"Yes!" (4 people) they said. He sat.');
-    expect(told, ['aa: "Yes!"', 'bbb: "Yes!"', 'n: they said. He sat.']);
+    expect(told, [
+      '0: "Yes!"',
+      '1: "Yes!"',
+      '2: "Yes!"',
+      '0: they said. He sat.',
+    ]);
     final (before, _) = await read('(4 people) "Yes!"');
-    expect(before, ['aa: "Yes!"', 'bbb: "Yes!"']);
+    expect(before, ['0: "Yes!"', '1: "Yes!"', '2: "Yes!"']);
     final (inside, _) = await read('"Yes! (x4)"');
-    expect(inside, ['aa: "Yes!', 'bbb: "Yes!']);
+    expect(inside, ['0: "Yes!', '1: "Yes!', '2: "Yes!']);
   });
 
   test('one speaker, two in turn or a slip is no crowd', () {
@@ -121,22 +131,20 @@ void main() {
     expect(lines('He said "" and left.'), isEmpty);
   });
 
-  test('a crowd is read by its voices, and the rest by the narrator', () async {
+  test('the voice reads a crowd several times, and the rest once', () async {
     const text =
         'The men rose. They cried, """Yes! We go!""" and so it was. Done.';
     final choir = _Choir();
-    final read = await SpeechReader(
-      choir,
-    ).read(text, voice: 'n', crowd: ['aa', 'bbb', 'cccc', 'd']).toList();
+    final read = await SpeechReader(choir).read(text, voice: 'n').toList();
     expect(choir.said, [
-      'n: The men rose. They cried,',
-      'aa: "Yes!',
-      'bbb: "Yes!',
-      'cccc: "Yes!',
-      'aa: We go!"',
-      'bbb: We go!"',
-      'cccc: We go!"',
-      'n: and so it was. Done.',
+      '0: The men rose. They cried,',
+      '0: "Yes!',
+      '1: "Yes!',
+      '2: "Yes!',
+      '0: We go!"',
+      '1: We go!"',
+      '2: We go!"',
+      '0: and so it was. Done.',
     ]);
     expect(choir.mostAtOnce, 1, reason: 'a model takes one after another');
     expect(
@@ -150,62 +158,43 @@ void main() {
     );
     // Told on in the same sentence, there is no full stop's rest.
     expect(read[2].pauseAfter, lessThan(read[1].pauseAfter));
-
-    choir.said.clear();
-    await SpeechReader(choir).read(text, voice: 'n').drain<void>();
-    expect(choir.said.any((said) => !said.startsWith('n:')), isFalse);
   });
 
   test('started inside what a crowd says, it is still a crowd', () async {
     const text = 'They cried. ""Yes! We go!""';
     final choir = _Choir();
-    final read = await SpeechReader(choir, atOnce: 3)
-        .read(
-          text,
-          voice: 'n',
-          crowd: ['aa', 'bbb'],
-          from: text.indexOf('We go'),
-        )
-        .toList();
-    expect(choir.said, ['aa: We go!"', 'bbb: We go!"']);
+    final read = await SpeechReader(
+      choir,
+      atOnce: 3,
+    ).read(text, voice: 'n', from: text.indexOf('We go')).toList();
+    expect(choir.said, ['0: We go!"', '1: We go!"']);
     expect(choir.mostAtOnce, 2, reason: 'a service makes them together');
     expect(read.single.start, text.indexOf('We go'));
   });
 
-  test('all voices are heard to the end, no louder than one', () {
-    final mixed = together([hum(300, 1), hum(400, 1.2), hum(500, 1.1)]);
+  test('each reading has a pitch of its own to the end, and all together are '
+      'no louder than one', () {
+    final mixed = together([hum(300, 1), hum(300, 1.2), hum(300, 1.1)]);
     expect(mixed.duration.inMilliseconds, closeTo(1145, 5));
     final end = SpeechAudio(
-      Float32List.sublistView(mixed.samples, 21600, 26000),
+      Float32List.sublistView(mixed.samples, 14400, 26000),
       24000,
     );
-    for (final pitch in [300, 400, 500]) {
+    for (final pitch in [300, 321, 282]) {
       expect(strength(mixed, pitch), greaterThan(0.2), reason: '$pitch');
       expect(strength(end, pitch), greaterThan(0.15), reason: '$pitch');
     }
     expect(mixed.samples.reduce(max), lessThanOrEqualTo(0.951));
   });
 
-  test('the crowd leaves the narrator out and differs in sound', () {
-    final kokoro = SpeechModel.kokoro.voices;
-    expect(crowdFor(kokoro, 'af_heart'), [
-      'am_michael',
-      'af_bella',
-      'am_fenrir',
-    ]);
-    expect(crowdFor(kokoro, 'am_michael'), [
-      'af_bella',
-      'am_fenrir',
-      'af_sarah',
-    ]);
-    expect(crowdFor(kokoro, 'bf_emma').first, 'bm_george');
-    final phonon = SpeechModel.phononCompressed.voices;
-    expect(crowdFor(phonon, 'freya'), ['hugh', 'pippa', 'alfie']);
-    expect(crowdFor(phonon, 'harper'), ['trevor', 'easton', 'zoey']);
-    final others = [
-      for (final id in ['f1', 'f2', 'f3', 'm1', 'm2']) SpeechVoice(id, id),
-    ];
-    expect(crowdFor(others, 'f1'), ['f2', 'f3', 'm2']);
-    expect(crowdFor(others.take(2).toList(), 'f1'), isEmpty);
+  test('a voice that never varies is asked once for a crowd', () async {
+    final choir = _Choir(varies: false);
+    final read = await SpeechReader(
+      choir,
+    ).read('"""Yes!"""', voice: 'n').toList();
+    expect(choir.said, ['0: "Yes!"']);
+    for (final pitch in [300, 321, 282]) {
+      expect(strength(read.single.audio, pitch), greaterThan(0.1));
+    }
   });
 }

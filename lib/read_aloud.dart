@@ -6,7 +6,7 @@
 /// place where a service makes the voice.
 library;
 
-export 'src/crowd.dart' show crowdFor, crowdLinesIn, CrowdLine, together;
+export 'src/crowd.dart' show crowdLinesIn, CrowdLine, together;
 export 'src/english/accent.dart';
 export 'src/english/dictionary.dart' show EnglishDictionary;
 export 'src/english/pronouncer.dart'
@@ -20,6 +20,7 @@ export 'src/files/speech_model.dart';
 export 'src/online/online_model.dart';
 export 'src/online/online_speech.dart';
 export 'src/reader.dart';
+export 'src/respellings.dart';
 export 'src/speech_engine.dart';
 export 'src/speech_memory.dart';
 export 'src/speech_player.dart';

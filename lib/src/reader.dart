@@ -51,10 +51,9 @@ class SpeechReader {
   /// [pauses] makes the rests at full stops, ellipses, dashes, wide gaps and
   /// paragraphs longer or shorter; 1 is the usual length.
   ///
-  /// The voices in [crowd] together read what several people say at once: what
-  /// stands in stacked quotes or beside "(4 people)", which is left out
-  /// ([crowdFor] chooses them). Without any,
-  /// [voice] reads that too.
+  /// What several people say at once stands in stacked quotes or beside
+  /// "(4 people)", which is left out. [voice] reads it as many times, each a
+  /// little differently, and they are heard together ([together]).
   ///
   /// It starts at [from], and the sentences say where they are in all of
   /// [text].
@@ -64,7 +63,6 @@ class SpeechReader {
     double speed = 1,
     int? steps,
     double pauses = 1,
-    List<String> crowd = const [],
     int from = 0,
   }) async* {
     // A faster voice rests less too.
@@ -83,7 +81,7 @@ class SpeechReader {
       for (final (sentence, voices) in _bySpeakers(
         text,
         sentences,
-        crowd.length < 2 ? const [] : crowdLinesIn(text),
+        crowdLinesIn(text),
         fits,
       ))
         for (final line in cutAtGaps(text, sentence))
@@ -93,7 +91,7 @@ class SpeechReader {
               (piece, voices: voices, endsSentence: ends.contains(piece.end)),
     ].iterator;
 
-    Future<SpeechAudio?> speak(TextSentence piece, String voice) async {
+    Future<SpeechAudio?> speak(TextSentence piece, int take) async {
       final part = withoutStackedQuotes(piece.of(text));
       final audio = await engine.speak(
         ends.contains(piece.end) || engine.stopsAtEllipsis
@@ -102,21 +100,24 @@ class SpeechReader {
         voice: voice,
         speed: speed,
         steps: steps,
+        take: take,
       );
       return audio == null ? null : withoutSilence(audio);
     }
 
     Future<(SpeechAudio?, Duration)> make(TextSentence piece, int count) async {
       final watch = Stopwatch()..start();
-      if (count == 1) return (await speak(piece, voice), watch.elapsed);
-      final voices = crowd.take(count);
       final List<SpeechAudio?> made;
-      if (atOnce > 1) {
+      if (count == 1 || !engine.variesByTake) {
+        made = List.filled(count, await speak(piece, 0));
+      } else if (atOnce > 1) {
         made = await Future.wait([
-          for (final voice in voices) speak(piece, voice),
+          for (var take = 0; take < count; take++) speak(piece, take),
         ]);
       } else {
-        made = [for (final voice in voices) await speak(piece, voice)];
+        made = [
+          for (var take = 0; take < count; take++) await speak(piece, take),
+        ];
       }
       final heard = made.nonNulls.toList();
       return (heard.isEmpty ? null : together(heard), watch.elapsed);

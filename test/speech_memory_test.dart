@@ -16,6 +16,9 @@ class _Maker implements SpeechMaker {
   bool get stopsAtEllipsis => true;
 
   @override
+  bool get variesByTake => true;
+
+  @override
   bool fits(String text, {required String voice}) => true;
 
   @override
@@ -27,6 +30,7 @@ class _Maker implements SpeechMaker {
     required String voice,
     double speed = 1,
     int? steps,
+    int take = 0,
   }) {
     asked.add(text);
     return (making[text] = Completer()).future;

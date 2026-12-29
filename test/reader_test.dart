@@ -14,6 +14,9 @@ class _Engine extends SpeechEngine {
   bool stopsAtEllipsis = false;
 
   @override
+  bool get variesByTake => true;
+
+  @override
   bool fits(String text, {required String voice}) => text.length <= 20;
 
   @override
@@ -22,6 +25,7 @@ class _Engine extends SpeechEngine {
     required String voice,
     double speed = 1,
     int? steps,
+    int take = 0,
   }) async {
     if (text == '***') return null;
     read.add(text);

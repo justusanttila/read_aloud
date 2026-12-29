@@ -22,11 +22,30 @@ void main() {
     ]);
   });
 
+  test('a letter that is no initial ends one', () {
+    expect(split('A size S... Or maybe M. I can’t decide. Ask J. Smith.'), [
+      'A size S...',
+      'Or maybe M.',
+      'I can’t decide.',
+      'Ask J. Smith.',
+    ]);
+    expect(split('We need plan B. Kael nodded at “rank C.” It’s fine.'), [
+      'We need plan B.',
+      'Kael nodded at “rank C.”',
+      'It’s fine.',
+    ]);
+  });
+
   test('titles and initials do not end a sentence', () {
     expect(split('Mr. Okabe met Dr. J. Smith. It was I. No. 5 won.'), [
       'Mr. Okabe met Dr. J. Smith.',
       'It was I.',
       'No. 5 won.',
+    ]);
+    expect(split('A Lv. 5 mage. Max Lv. He left.'), [
+      'A Lv. 5 mage.',
+      'Max Lv.',
+      'He left.',
     ]);
     expect(split('No. He left.'), ['No.', 'He left.']);
   });

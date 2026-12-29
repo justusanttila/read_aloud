@@ -134,42 +134,11 @@ List<CrowdLine> crowdLinesIn(String text) {
   return lines;
 }
 
-/// The clearest voices of Kokoro and Phonon that sound least alike, for each
-/// accent: American, then British.
-const _crowds = [
-  ['trevor', 'harper', 'easton', 'zoey'],
-  ['am_michael', 'af_bella', 'am_fenrir', 'af_sarah'],
-  ['bm_george', 'bf_emma', 'bm_fable', 'bf_isabella'],
-  ['hugh', 'pippa', 'alfie', 'maeve'],
-];
+/// How much higher each reading is than the voice itself. All at one pitch
+/// they would sound like an echo; much further apart, like someone else.
+const _pitches = [1.0, 1.07, 0.94];
 
-/// The voices among [voices] to read what several people say at once with,
-/// in a text read by [narrator], who isn't among them.
-List<String> crowdFor(List<SpeechVoice> voices, String narrator) {
-  final others = [
-    for (final voice in voices)
-      if (voice.id != narrator) voice.id,
-  ];
-  final isBritish = voices.any(
-    (voice) => voice.id == narrator && voice.name.contains('UK '),
-  );
-  final accents = isBritish || narrator.startsWith(RegExp('b[fm]_'))
-      ? _crowds.reversed
-      : _crowds;
-  for (final crowd in accents) {
-    final known = crowd.where(others.contains).take(_mostVoices).toList();
-    if (known.length == _mostVoices) return known;
-  }
-  // Lists often go by sex or by age, so those far apart differ most.
-  final count = min(others.length, _mostVoices);
-  if (count < 2) return const [];
-  return [
-    for (var i = 0; i < count; i++)
-      others[i * (others.length - 1) ~/ (count - 1)],
-  ];
-}
-
-/// How long after the first voice each one comes in. Exactly together they
+/// How long after the first reading each one comes in. Exactly together they
 /// would sound like one strange voice, and much further apart nobody would
 /// be understood.
 const _late = [
@@ -178,9 +147,10 @@ const _late = [
   Duration(milliseconds: 25),
 ];
 
-/// Mixes [voices], which say the same without silence around it, into one
-/// sound about as loud as one of them. They are brought to the same length
-/// first, or the slower ones would trail behind.
+/// Mixes [voices], readings of the same by one voice without silence around
+/// them, into several people saying it, about as loud as one. Each is made a
+/// little higher or lower, and all are brought to the same length, or the
+/// slower ones would trail behind.
 SpeechAudio together(List<SpeechAudio> voices) {
   if (voices.length == 1) return voices.single;
   final rate = voices.first.sampleRate;
@@ -194,7 +164,11 @@ SpeechAudio together(List<SpeechAudio> voices) {
   final usual = loudness.reduce((a, b) => a + b) / voices.length;
   for (final (i, voice) in voices.indexed) {
     if (loudness[i] == 0) continue;
-    final samples = lasting(voice.samples, length, rate);
+    final samples = lasting(
+      pitched(voice.samples, _pitches[i % _pitches.length]),
+      length,
+      rate,
+    );
     final gain = usual / loudness[i] / sqrt(voices.length);
     final from = late(i);
     for (var at = 0; at < samples.length; at++) {

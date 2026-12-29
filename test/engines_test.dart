@@ -353,6 +353,17 @@ void main() {
       phononText('He heard the hi-hi of a cuckoo. Hahaha! Hohenheim, Fuji'),
       'He heard the hi-hi of a cuckoo. Hahaha! Hohenheim, Fuji.',
     );
+    // The hyphen was read out as "dash", and "Lv" as "Liv".
+    expect(
+      phononText('I saw omui-sama, Ai‑chan and a half-elf, who re-entered.'),
+      'I saw omui sama, Ai chan and a half elf, who re-entered.',
+    );
+    expect(
+      phononText('Lv.5 vs. Lv 99, LV10, Lvl. 3 and two Lvs. Max Lv. Silver'),
+      'Level five versus level ninety-nine, level ten, level three and two '
+      'levels. Max level. Silver.',
+    );
+    expect(phononText('50 HP, no MP. MPH'), 'Fifty HP, no em pee. MPH.');
     expect(
       phononText('W-What? Th-th-that, I-I... a T-shirt, re-read'),
       'What? that, I. a T-shirt, re-read.',

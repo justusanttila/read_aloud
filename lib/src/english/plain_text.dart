@@ -16,6 +16,22 @@ final _number = RegExp(
   unicode: true,
 );
 
+/// "Lv", as games and the novels about them write it.
+final _level = RegExp(
+  r'(?<!\p{L})lvl?(s?)(?:[.:]?\s*(?=\d)|(?!\p{L}))',
+  caseSensitive: false,
+  unicode: true,
+);
+final _versus = RegExp(r'\bvs(?:\.|\b)', caseSensitive: false);
+
+/// Magic points. The two letters were read as "miles per".
+final _mp = RegExp(r'(?<![\p{L}-])MP(?=s?(?!\p{L}))', unicode: true);
+
+final _hyphened = RegExp(r'(\p{L}+)-(?=(\p{L}+))', unicode: true);
+
+/// Openings that need their hyphen: "re-entered" without it became "rented".
+const _openings = {'re', 'co', 'de', 'pre'};
+
 /// "Kyaaaa" and "Gwaaah", which are said in two breaths of the same sound:
 /// any other way to write them came out short, or as another word.
 final _scream = RegExp(
@@ -82,12 +98,21 @@ const _currencies = {
 String plainText(String text) => text
     .replaceAll(RegExp('[“”„‟«»″]'), '"')
     .replaceAll(RegExp('[‘’‚‛′´`]'), "'")
-    .replaceAll(RegExp('[‐‑‒]'), '-')
+    .replaceAll(RegExp('[‐‑‒－]'), '-')
     .replaceAllMapped(
       _marked,
       (match) => unorm.nfd(match[0]!).replaceAll(_accents, ''),
     )
     .replaceAll(_unspoken, ' ')
+    .replaceAllMapped(_level, (match) {
+      final word = match[1]!.isEmpty ? 'level' : 'levels';
+      return RegExp(r'\d').matchAsPrefix(match.input, match.end) == null
+          ? word
+          : '$word ';
+    })
+    .replaceAll(_versus, 'versus')
+    .replaceAll(_mp, 'em pee')
+    .replaceAllMapped(_hyphened, _apart)
     .replaceAllMapped(_range, (match) {
       final (from, to) = (BigInt.parse(match[1]!), BigInt.parse(match[2]!));
       return '${match[1]}${from < to ? ' to ' : ' '}${match[2]}';
@@ -102,6 +127,20 @@ String plainText(String text) => text
     .replaceAll('&', ' and ')
     .replaceAll('+', ' plus ')
     .replaceAll('=', ' equals ');
+
+/// The parts of "omui-sama" with a space for the hyphen, which the voice reads
+/// out as "dash" in words it doesn't know. It stays in "T-shirt", in "W-What"
+/// and in short sounds said again, as in "he-he".
+String _apart(Match match) {
+  final (part, next) = (match[1]!, match[2]!);
+  final lower = part.toLowerCase();
+  final stays =
+      part.length == 1 ||
+      next.length == 1 ||
+      _openings.contains(lower) ||
+      part.length == 2 && next.toLowerCase().startsWith(lower);
+  return stays ? match[0]! : '$part ';
+}
 
 String _laughed(Match match) {
   final start = (match[1] ?? match[3] ?? '').toLowerCase();

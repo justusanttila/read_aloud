@@ -28,12 +28,13 @@ final _lowercase = RegExp(r'^\p{Ll}', unicode: true);
 
 const _abbreviations = {
   'mr', 'mrs', 'ms', 'dr', 'prof', 'sr', 'jr', 'st', 'lt', 'col', 'gen', //
-  'sgt', 'capt', 'rev', 'hon', 'vs', 'e.g', 'i.e', 'etc', 'no', 'vol',
+  'sgt', 'capt', 'rev', 'hon', 'vs', 'e.g', 'i.e', 'etc', 'no', 'vol', 'lv',
+  'lvl',
 };
 
 /// Abbreviations that also end sentences: "etc." or a plain "No." does so
 /// unless a small letter or a number follows.
-const _mayEnd = {'etc', 'no', 'vol', 'jr', 'sr'};
+const _mayEnd = {'etc', 'no', 'vol', 'jr', 'sr', 'lv', 'lvl'};
 
 /// Cuts [text] into sentences. A line break always ends one. What a speaker
 /// says and the "he asked" after it stay together.

@@ -28,6 +28,11 @@ void main() {
       'It was I.',
       'No. 5 won.',
     ]);
+    expect(split('A Lv. 5 mage. Max Lv. He left.'), [
+      'A Lv. 5 mage.',
+      'Max Lv.',
+      'He left.',
+    ]);
     expect(split('No. He left.'), ['No.', 'He left.']);
   });
 

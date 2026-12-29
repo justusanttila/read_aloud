@@ -67,6 +67,37 @@ List<TextSentence> splitSentences(String text) {
   return sentences;
 }
 
+/// Words that no name after an initial is, so the letter before them ended
+/// its sentence.
+const _starters = {
+  'a', 'after', 'all', 'an', 'and', 'as', 'at', 'because', 'before', 'but', //
+  'can', 'do', 'even', 'for', 'from', 'he', 'her', 'his', 'how', 'i', 'if',
+  'in', 'is', 'it', 'its', 'maybe', 'my', 'no', 'not', 'now', 'of', 'on', 'or',
+  'our', 'perhaps', 'she', 'so', 'still', 'that', 'the', 'their', 'then',
+  'there', 'these', 'they', 'this', 'those', 'to', 'was', 'we', 'what', 'when',
+  'where', 'which', 'while', 'who', 'why', 'with', 'yes', 'you', 'your',
+};
+
+/// What a letter names, as in "Plan B".
+final _lettered = RegExp(
+  r'(?<!\p{L})(?:class|exhibit|grade|group|letter|level|option|plan|point|'
+  r'rank|section|size|type|vitamin)s?\s+["“‘]?$',
+  caseSensitive: false,
+  unicode: true,
+);
+final _nextWord = RegExp(r'\.\S*\s+[^\p{L}\p{N}]*(\p{L}+)', unicode: true);
+
+/// Whether the letter at [at] of [paragraph], with a full stop after it, is
+/// short for a name, as in "J. Smith". It isn't in "It was I.", nor in "I
+/// need an M. She has one." and "Plan B. Kael nodded."
+bool isInitial(String paragraph, int at) {
+  if (paragraph[at] == 'I') return false;
+  final next = _nextWord.matchAsPrefix(paragraph, at + 1)?.group(1);
+  if (next == null) return false;
+  return !_starters.contains(next.toLowerCase()) &&
+      !_lettered.hasMatch(paragraph.substring(0, at));
+}
+
 bool _endsSentence(String paragraph, Match end) {
   final next = paragraph.substring(end.end).trimLeft();
   if (next.isEmpty) return true;
@@ -76,9 +107,8 @@ bool _endsSentence(String paragraph, Match end) {
       .firstMatch(paragraph.substring(0, end.start))
       ?.group(0);
   if (word == null) return true;
-  // An initial, as in "J. Smith", but not "It was I."
-  if (word.length == 1 && word != 'I' && word == word.toUpperCase()) {
-    return false;
+  if (word.length == 1 && word == word.toUpperCase()) {
+    return !isInitial(paragraph, end.start - 1);
   }
   final lower = word.toLowerCase();
   if (_mayEnd.contains(lower)) return !next.startsWith(RegExp('[0-9]'));

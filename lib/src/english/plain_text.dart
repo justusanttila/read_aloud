@@ -1,6 +1,7 @@
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 import 'numbers.dart';
+import 'sentences.dart';
 
 final _unspoken = RegExp(
   r'[\u{1f000}-\u{1faff}\u{2600}-\u{27bf}\u{2b00}-\u{2bff}\u{fe0f}\u{200d}'
@@ -26,6 +27,30 @@ final _versus = RegExp(r'\bvs(?:\.|\b)', caseSensitive: false);
 
 /// Magic points. The two letters were read as "miles per".
 final _mp = RegExp(r'(?<![\p{L}-])MP(?=s?(?!\p{L}))', unicode: true);
+
+/// A letter by itself at the end of a sentence that more comes after, or
+/// before an ellipsis.
+final _lastLetter = RegExp(
+  r'(?<![\p{L}\p{N}.&'
+  "'"
+  r'-])([A-Z])(\.+|…+)(?=\S*\s+[^\p{L}\p{N}]*(\p{L}))',
+  unicode: true,
+);
+
+/// The names of the letters.
+const _letterNames = {
+  'A': 'ay', 'B': 'bee', 'C': 'see', 'D': 'dee', 'E': 'ee', 'F': 'eff', //
+  'G': 'jee',
+  'H': 'aitch',
+  'I': 'eye',
+  'J': 'jay',
+  'K': 'kay',
+  'L': 'ell',
+  'M': 'em',
+  'N': 'en', 'O': 'oh', 'P': 'pee', 'Q': 'cue', 'R': 'ar', 'S': 'ess',
+  'T': 'tee', 'U': 'you', 'V': 'vee', 'W': 'double you', 'X': 'ex',
+  'Y': 'why', 'Z': 'zee',
+};
 
 final _hyphened = RegExp(r'(\p{L}+)-(?=(\p{L}+))', unicode: true);
 
@@ -112,6 +137,7 @@ String plainText(String text) => text
     })
     .replaceAll(_versus, 'versus')
     .replaceAll(_mp, 'em pee')
+    .replaceAllMapped(_lastLetter, _named)
     .replaceAllMapped(_hyphened, _apart)
     .replaceAllMapped(_range, (match) {
       final (from, to) = (BigInt.parse(match[1]!), BigInt.parse(match[2]!));
@@ -127,6 +153,20 @@ String plainText(String text) => text
     .replaceAll('&', ' and ')
     .replaceAll('+', ' plus ')
     .replaceAll('=', ' equals ');
+
+/// The "S" of "a size S. Or an M" as "ess". With only the letter the voice
+/// takes it for an initial and reads on without a rest.
+String _named(Match match) {
+  final letter = match[1]!;
+  final isName = letter == 'I'
+      // "It was I." is read well, but not "I... I don't know."
+      ? match[2] != '.'
+      : match[2] == '.'
+      ? !isInitial(match.input, match.start)
+      // "W... what?" is a stutter.
+      : match[3]!.toUpperCase() != letter;
+  return isName ? '${_letterNames[letter]}${match[2]}' : match[0]!;
+}
 
 /// The parts of "omui-sama" with a space for the hyphen, which the voice reads
 /// out as "dash" in words it doesn't know. It stays in "T-shirt", in "W-What"

@@ -333,6 +333,13 @@ void main() {
       'He was gone, the door, oak, was shut.',
     );
     expect(phononText('“No!”'), '"No!');
+    expect(
+      phononText('A size S... Or maybe M. I can’t decide.'),
+      "A size ess. Or maybe em. I can't decide.",
+    );
+    expect(phononText('But I... I ate it.'), 'But eye. I ate it.');
+    expect(phononText('It was I. W... what?'), 'It was I. W. what?');
+    expect(phononText('J. Smith took plan B.'), 'J. Smith took plan B.');
     expect(phononText('Ryūnosuke~ ♥ ran'), 'Ryunosuke ran.');
     expect(phononText('Noooo way'), 'No way.');
     expect(

@@ -64,7 +64,29 @@ final _scream = RegExp(
   caseSensitive: false,
   unicode: true,
 );
-final _stretched = RegExp(r'([aeiouyhwmrsz])\1{2,}', caseSensitive: false);
+
+/// "Mm-hmm" and "Mhm", for yes.
+final _nod = RegExp(
+  r'(?<![\p{L}-])(?:m+[- ]?hm+|h?m{2,}[- ]hm+)(?![\p{L}-])',
+  caseSensitive: false,
+  unicode: true,
+);
+
+/// "Mmm", "Hmm" and "Nn". Of all ways to write a hum the voices only hum
+/// "Hm": the others came out as "mim", "mean" or "then".
+final _hum = RegExp(
+  r'(?<![\p{L}-]|\d\s?)(?:h*m{2,}h?|h+m+|h*n{2,}h?|h+n+h?)(?![\p{L}-])',
+  caseSensitive: false,
+  unicode: true,
+);
+
+/// "Nngh" and "Hngh", a groan.
+final _groan = RegExp(
+  r'(?<![\p{L}-])[hu]?n+gh+(?![\p{L}-])',
+  caseSensitive: false,
+  unicode: true,
+);
+final _stretched = RegExp(r'([aeiouyhwmnrsz])\1{2,}', caseSensitive: false);
 
 /// "Ufufufu", "Hehehe" and "Kukuku". Written in one word the laughs came out
 /// as other words, or with sounds missing.
@@ -138,6 +160,9 @@ String plainText(String text) => text
     .replaceAll(_versus, 'versus')
     .replaceAll(_mp, 'em pee')
     .replaceAllMapped(_lastLetter, _named)
+    .replaceAllMapped(_nod, (match) => _like(match[0]!, 'hm, hm'))
+    .replaceAllMapped(_hum, (match) => _like(match[0]!, 'hm'))
+    .replaceAllMapped(_groan, (match) => _like(match[0]!, 'ugh'))
     .replaceAllMapped(_hyphened, _apart)
     .replaceAllMapped(_range, (match) {
       final (from, to) = (BigInt.parse(match[1]!), BigInt.parse(match[2]!));
@@ -190,11 +215,14 @@ String _laughed(Match match) {
     for (final part in parts.take(_longestLaugh))
       _laughs[part[0]!.toLowerCase()]!,
   ].join('-');
-  final first = match[0]![0];
-  return first == first.toUpperCase()
-      ? laugh[0].toUpperCase() + laugh.substring(1)
-      : laugh;
+  return _like(match[0]!, laugh);
 }
+
+/// [sound] with a capital where [written] has one.
+String _like(String written, String sound) =>
+    written[0] == written[0].toUpperCase()
+    ? sound[0].toUpperCase() + sound.substring(1)
+    : sound;
 
 /// A sound written long, as briefly as the word is written otherwise.
 String _shortened(Match match) {
@@ -207,7 +235,7 @@ String _shortened(Match match) {
               _oosBefore.hasMatch(before),
     'e' => _twoEs.matchAsPrefix(match.input, match.end) != null,
     // "Hmm", "Shh", "Grr", "Pss" and "Zzz".
-    'a' || 'i' || 'u' || 'y' || 'w' => false,
+    'a' || 'i' || 'u' || 'y' || 'w' || 'n' => false,
     _ => true,
   };
   return two ? letter + letter.toLowerCase() : letter;

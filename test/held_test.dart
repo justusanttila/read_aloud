@@ -47,6 +47,15 @@ void main() {
     for (final part in heldParts(text)) (part.text, part.letters, part.after),
   ];
 
+  test('a long hum is held, a short one is not', () {
+    expect(parts('She sighed. “Mmmmm...” Hmm, nice.'), [
+      ('She sighed. ', 0, 0),
+      ('“Hm...”', 5, 0),
+      (' Hmm, nice.', 0, 0),
+    ]);
+    expect(parts('Nooo! Hmmm.'), [('Nooo! ', 3, 0), ('Hm.', 3, 0)]);
+  });
+
   test('a word that ends what is said is cut out and written short', () {
     expect(parts('He ran. "Oh, Kyaaaa!" she screamed.'), [
       ('He ran. "Oh, ', 0, 0),
@@ -62,7 +71,7 @@ void main() {
   });
 
   test('other words are left alone', () {
-    for (final text in ['It was soooo good.', 'Hmmm. The zoo, at 1000!']) {
+    for (final text in ['It was soooo good.', 'Hmm. The zoo, at 1000!']) {
       expect(parts(text), [(text, 0, 0)]);
     }
   });

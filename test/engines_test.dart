@@ -337,6 +337,10 @@ void main() {
       phononText('A size S... Or maybe M. I can’t decide.'),
       "A size ess. Or maybe em. I can't decide.",
     );
+    expect(phononText('Mmm, nice. Hmm? Nn.'), 'Hm, nice. Hm? Hm.');
+    expect(phononText('“Mm-hmm,” I said. Mhm!'), '"Hm, hm," I said. Hm, hm!');
+    expect(phononText('Nngh, damnnn, yummm.'), 'Ugh, damn, yumm.');
+    expect(phononText('N-No, a 5 mm M-Mm'), contains('mm'));
     expect(phononText('But I... I ate it.'), 'But eye. I ate it.');
     expect(phononText('It was I. W... what?'), 'It was I. W. what?');
     expect(phononText('J. Smith took plan B.'), 'J. Smith took plan B.');
@@ -348,7 +352,7 @@ void main() {
     );
     expect(
       phononText('BOOOOM! Wooosh, eeeek, yeees, hmmmm, soooo looong'),
-      'BOoM! Woosh, eek, yes, hmm, so long.',
+      'BOoM! Woosh, eek, yes, hm, so long.',
     );
     expect(
       phononText('Ufufufu. "Hehehe!" Fu fu fu, kukuku, nihihi, ohohoho'),

@@ -13,6 +13,14 @@ final _held = RegExp(
   caseSensitive: false,
   unicode: true,
 );
+
+/// "Mmmm" and "Hmmm", which are held like a vowel.
+final _hum = RegExp(
+  r'(?<![\p{L}-])[hn]?([mn])\1{2,}h?'
+  '(["”’\'»)]*\\s*(?:\$|(?:[.!?,;:…~〜～—―]|--)[\\s.!?,;:…~〜～—―-]*["”’\'»)]*))',
+  caseSensitive: false,
+  unicode: true,
+);
 final _breath = RegExp('(?:[.!?,;:…—―]|--)["”’\'»)]*\\s+|[…—―]|--');
 final _vowels = RegExp('[aeiouy]+', caseSensitive: false);
 final _vowelsFirst = RegExp('^[aeiou]+', caseSensitive: false);
@@ -28,8 +36,9 @@ const _longestHold = 0.75;
 /// made where the marks in the text are known.
 const _rest = 0.25;
 
-/// Some text to be read in one go. In its last word a vowel is written with
-/// [letters] letters, 0 for none, and [after] more vowels follow that one.
+/// Some text to be read in one go. In its last word a vowel or a hum is
+/// written with [letters] letters, 0 for none, and [after] more vowels follow
+/// that one.
 typedef HeldPart = ({String text, int letters, int after});
 
 /// [text] cut around what ends in a vowel written long, which is written there
@@ -44,12 +53,26 @@ List<HeldPart> heldParts(String text) {
     }
   }
 
-  for (final match in _held.allMatches(text)) {
+  final found = [..._held.allMatches(text), ..._hum.allMatches(text)]
+    ..sort((a, b) => a.start.compareTo(b.start));
+  for (final match in found) {
     final breath = _breath
         .allMatches(text.substring(from, match.start))
         .lastOrNull;
     final start = from + (breath?.end ?? 0);
     add(start);
+    if (match.pattern == _hum) {
+      parts.add((
+        text: '${text.substring(start, match.start)}Hm${match[2]}',
+        letters: RegExp(
+          '[mn]',
+          caseSensitive: false,
+        ).allMatches(match[0]!).length,
+        after: 0,
+      ));
+      from = match.end;
+      continue;
+    }
     var written = match[2]!;
     var rest = match[4]!;
     if (match[3]!.toLowerCase() == 'a') {

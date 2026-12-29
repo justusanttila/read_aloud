@@ -56,6 +56,9 @@ abstract class SpeechMaker {
   /// runs on is given the text up to them alone, so that there is a rest.
   bool get stopsAtEllipsis;
 
+  /// Whether each take is said a little differently, as a person would.
+  bool get variesByTake;
+
   /// What [voice] is given to read for [text]: other sounds for a word are
   /// other audio, though the text is the same.
   String soundOf(String text, {required String voice});
@@ -65,12 +68,14 @@ abstract class SpeechMaker {
   /// model without [hasSpeed]; some keep to a narrower range
   /// ([SpeechModel.slowest], [SpeechModel.fastest]). [steps] is how many times a model that refines
   /// its sound does so, null for the model's usual number
-  /// ([SpeechModel.usualSteps]); the other models don't use it.
+  /// ([SpeechModel.usualSteps]); the other models don't use it. Another [take]
+  /// is another reading of the same, from a maker that [variesByTake].
   Future<SpeechAudio?> speak(
     String text, {
     required String voice,
     double speed = 1,
     int? steps,
+    int take = 0,
   });
 }
 

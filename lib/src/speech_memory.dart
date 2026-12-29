@@ -135,6 +135,9 @@ class _Remembering implements SpeechMaker {
   bool get stopsAtEllipsis => _maker.stopsAtEllipsis;
 
   @override
+  bool get variesByTake => _maker.variesByTake;
+
+  @override
   bool fits(String text, {required String voice}) =>
       _maker.fits(text, voice: voice);
 
@@ -148,14 +151,23 @@ class _Remembering implements SpeechMaker {
     required String voice,
     double speed = 1,
     int? steps,
+    int take = 0,
   }) {
-    Future<SpeechAudio?> make() =>
-        _maker.speak(text, voice: voice, speed: speed, steps: steps);
+    Future<SpeechAudio?> make() => _maker.speak(
+      text,
+      voice: voice,
+      speed: speed,
+      steps: steps,
+      take: take,
+    );
     final sound = soundOf(text, voice: voice);
-    return _memory._get((_name, voice, hasSpeed ? speed : 1, steps, sound), () {
-      final line = _line;
-      return line == null ? make() : line.run(make);
-    });
+    return _memory._get(
+      (_name, voice, hasSpeed ? speed : 1, steps, take, sound),
+      () {
+        final line = _line;
+        return line == null ? make() : line.run(make);
+      },
+    );
   }
 }
 

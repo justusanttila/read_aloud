@@ -105,16 +105,20 @@ class ChatterboxEngine extends SpeechEngine {
       text.length <= _maxCharacters;
 
   @override
+  bool get variesByTake => true;
+
+  @override
   Future<SpeechAudio?> speak(
     String text, {
     required String voice,
     double speed = 1,
     int? steps,
+    int take = 0,
   }) async {
     if (!text.contains(RegExp(r'[\p{L}\p{N}]', unicode: true))) return null;
     final tidy = chatterboxText(text);
     final speaker = _voices[voice] ??= await _loadVoice(voice);
-    final sounds = await _sounds(tidy, speaker);
+    final sounds = await _sounds(tidy, speaker, take);
     if (sounds.isEmpty) return null;
 
     final tokens = [
@@ -140,9 +144,9 @@ class ChatterboxEngine extends SpeechEngine {
   }
 
   /// The row of sounds that says [text].
-  Future<List<int>> _sounds(String text, _Voice voice) async {
-    // The same chances every time, so a sentence always sounds the same.
-    final picker = SoundPicker(Random(1))..use(_start);
+  Future<List<int>> _sounds(String text, _Voice voice, int take) async {
+    // The same chances every time, so a take always sounds the same.
+    final picker = SoundPicker(Random(1 + take))..use(_start);
     final sounds = <int>[];
     // Far more than any text needs. It stops a voice that doesn't find the
     // end by itself.

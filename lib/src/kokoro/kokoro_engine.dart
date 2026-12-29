@@ -71,11 +71,15 @@ class KokoroEngine extends SpeechEngine {
   }
 
   @override
+  bool get variesByTake => false;
+
+  @override
   Future<SpeechAudio?> speak(
     String text, {
     required String voice,
     double speed = 1,
     int? steps,
+    int take = 0,
   }) async {
     final symbols = _symbols(text, voice);
     if (!symbols.contains(RegExp(r'\p{L}', unicode: true))) return null;

@@ -140,14 +140,23 @@ class PhononEngine extends SpeechEngine {
       _tokenizer.encode(phononText(text)).length <= _maxTokens;
 
   @override
+  bool get variesByTake => true;
+
+  @override
   Future<SpeechAudio?> speak(
     String text, {
     required String voice,
     double speed = 1,
     int? steps,
-  }) => speakHeld(text, (part) => _say(part, voice, speed));
+    int take = 0,
+  }) => speakHeld(text, (part) => _say(part, voice, speed, take));
 
-  Future<SpeechAudio?> _say(String text, String voice, double speed) async {
+  Future<SpeechAudio?> _say(
+    String text,
+    String voice,
+    double speed,
+    int take,
+  ) async {
     final tidy = phononText(text);
     if (!tidy.contains(RegExp(r'[\p{L}\p{N}]', unicode: true))) return null;
     final heard = _voices[voice] ??= await _hear(voice);
@@ -157,7 +166,7 @@ class PhononEngine extends SpeechEngine {
     );
     final List<double> frames;
     try {
-      frames = await _frames(tidy, heard, pace);
+      frames = await _frames(tidy, heard, pace, take);
     } finally {
       await pace.dispose();
       await Future.wait(_leaving);
@@ -182,10 +191,11 @@ class PhononEngine extends SpeechEngine {
     String text,
     Map<String, Tensor> heard,
     Tensor pace,
+    int take,
   ) async {
     final tokens = _tokenizer.encode(text);
-    // The same chances every time, so a sentence always sounds the same.
-    final chance = Random(1);
+    // The same chances every time, so a take always sounds the same.
+    final chance = Random(1 + take);
     final frames = <double>[];
     final most = ((tokens.length / 3 + 2) * _framesPerSecond).ceil();
     // A short text ends more abruptly, so it is given longer.

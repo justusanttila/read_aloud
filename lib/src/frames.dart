@@ -65,6 +65,28 @@ Float32List lasting(Float32List samples, int length, int rate) {
   return made;
 }
 
+/// [samples] played [by] times as fast, which makes them as much higher and
+/// shorter. A curve is drawn through them: straight lines would dull the
+/// voice.
+Float32List pitched(Float32List samples, double by) {
+  if (by == 1 || samples.isEmpty) return samples;
+  double at(int index) => samples[index.clamp(0, samples.length - 1)];
+  final result = Float32List(samples.length ~/ by);
+  for (var i = 0; i < result.length; i++) {
+    final from = (i * by).floor();
+    final t = i * by - from;
+    final (a, b, c, d) = (at(from - 1), at(from), at(from + 1), at(from + 2));
+    result[i] =
+        b +
+        0.5 *
+            t *
+            (c -
+                a +
+                t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+  }
+  return result;
+}
+
 /// The quiet left on each side of the voice. It counts as part of the rest.
 const silentEdge = Duration(milliseconds: 40);
 

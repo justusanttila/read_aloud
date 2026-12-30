@@ -13,6 +13,9 @@ class _Maker implements SpeechMaker {
   bool hasSpeed = true;
 
   @override
+  bool get readsApart => false;
+
+  @override
   bool get stopsAtEllipsis => true;
 
   @override

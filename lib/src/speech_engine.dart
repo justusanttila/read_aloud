@@ -56,6 +56,12 @@ abstract class SpeechMaker {
   /// runs on is given the text up to them alone, so that there is a rest.
   bool get stopsAtEllipsis;
 
+  /// Whether a short sentence, or a part of a longer one, sounds whole when it
+  /// is read by itself. Each then is, and the rests between them are exactly
+  /// as long as they should be. For the others short ones are read together,
+  /// and the rests inside have to be found in the sound.
+  bool get readsApart;
+
   /// Whether each take is said a little differently, as a person would.
   bool get variesByTake;
 
@@ -82,6 +88,9 @@ abstract class SpeechMaker {
 /// A loaded voice model. Every model is used through this, whatever it needs
 /// inside, so an app can switch between them freely.
 abstract class SpeechEngine implements SpeechMaker {
+  @override
+  bool get readsApart => false;
+
   /// Opens [model] from the files [store] has downloaded.
   ///
   /// [threads] limits how many processor threads it uses; null leaves that

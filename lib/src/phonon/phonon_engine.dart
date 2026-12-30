@@ -131,9 +131,13 @@ class PhononEngine extends SpeechEngine {
   /// voice goes on from.
   final _voices = <String, Map<String, Tensor>>{};
 
-  /// It rests at the commas and full stops that [phononText] makes of them.
+  /// It rests at the commas and full stops that [phononText] makes of them,
+  /// but about as long at each.
   @override
-  bool get stopsAtEllipsis => true;
+  bool get stopsAtEllipsis => false;
+
+  @override
+  bool get readsApart => true;
 
   @override
   bool fits(String text, {required String voice}) =>

@@ -135,6 +135,9 @@ class _Remembering implements SpeechMaker {
   bool get stopsAtEllipsis => _maker.stopsAtEllipsis;
 
   @override
+  bool get readsApart => _maker.readsApart;
+
+  @override
   bool get variesByTake => _maker.variesByTake;
 
   @override

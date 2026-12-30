@@ -76,7 +76,9 @@ so that apps with other voices don't carry its 5.7 MB: an app with Kokoro
 copies `example/assets/english` and lists it among its own assets.
 
 Short sentences of a paragraph are read together, so one piece of audio can
-cover a few of them.
+cover a few of them. Phonon reads them well alone: with it each sentence, and
+each part up to a colon, a dash or an ellipsis, is a piece of its own, and no
+rest has to be looked for in the sound.
 
 The rests at full stops, ellipses, dashes and paragraphs are set in
 `lib/src/rests.dart`, as the models rest about as long at each. `pauses` makes

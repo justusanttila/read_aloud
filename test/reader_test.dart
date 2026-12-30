@@ -14,6 +14,9 @@ class _Engine extends SpeechEngine {
   bool stopsAtEllipsis = false;
 
   @override
+  bool readsApart = false;
+
+  @override
   bool get variesByTake => true;
 
   @override
@@ -34,6 +37,23 @@ class _Engine extends SpeechEngine {
 
   @override
   Future<void> close() async {}
+}
+
+/// Rests for a moment soon after it begins.
+class _Halting extends _Engine {
+  @override
+  Future<SpeechAudio?> speak(
+    String text, {
+    required String voice,
+    double speed = 1,
+    int? steps,
+    int take = 0,
+  }) async => SpeechAudio(
+    Float32List(2000)
+      ..fillRange(100, 300, 0.5)
+      ..fillRange(450, 1900, 0.5),
+    1000,
+  );
 }
 
 void main() {
@@ -124,6 +144,32 @@ void main() {
     final other = _Engine()..stopsAtEllipsis = true;
     await read(other);
     expect(other.read, [text]);
+  });
+
+  test('a voice that reads short sentences well is given each alone', () async {
+    const text = 'I… know. No. Yes: go!';
+    final engine = _Engine()..readsApart = true;
+    final sentences = await SpeechReader(
+      engine,
+    ).read(text, voice: 'v').toList();
+    expect(engine.read, ['I…', 'know.', 'No.', 'Yes:', 'go!']);
+    expect(sentences[0].pauseAfter, greaterThan(sentences[1].pauseAfter));
+    expect(sentences[3].pauseAfter, lessThan(sentences[2].pauseAfter));
+  });
+
+  test('nothing is put into the sound of a voice that reads apart', () async {
+    // The dash has no word before it, so it stays with what follows.
+    const text = '—“What?” he asked.';
+    Future<SpeechAudio> audio({required bool apart}) async {
+      final sentences = await SpeechReader(
+        _Halting()..readsApart = apart,
+      ).read(text, voice: 'v').toList();
+      return sentences.single.audio;
+    }
+
+    final together = await audio(apart: false);
+    final apart = await audio(apart: true);
+    expect(apart.duration, lessThan(together.duration));
   });
 
   test('the rests follow the speed and what the listener wants', () async {

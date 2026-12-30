@@ -17,6 +17,9 @@ class _Choir implements SpeechMaker {
   bool get hasSpeed => true;
 
   @override
+  bool get readsApart => false;
+
+  @override
   bool get stopsAtEllipsis => true;
 
   @override

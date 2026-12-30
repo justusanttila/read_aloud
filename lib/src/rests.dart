@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'english/plain_text.dart';
 import 'english/sentences.dart';
 import 'speech_engine.dart';
 
@@ -151,8 +152,8 @@ double restAfter(
 /// there ask for, times [scale]. Rests are never shortened.
 ///
 /// The models don't say when they read what, so each mark is matched to the
-/// quiet stretch nearest to where it should come. A mark the voice ran
-/// straight through is left as it is.
+/// silence nearest to where it should come. A mark the voice ran straight
+/// through is left as it is.
 SpeechAudio stretchRests(SpeechAudio audio, String text, {double scale = 1}) {
   final marks = [
     for (final mark in restsIn(text))
@@ -161,22 +162,25 @@ SpeechAudio stretchRests(SpeechAudio audio, String text, {double scale = 1}) {
   if (marks.every((mark) => mark.$2 == Rest.comma)) return audio;
   final rate = audio.sampleRate;
   final total = audio.samples.length;
-  final quiet = _quietStretches(audio);
+  final silences = _silences(audio);
+  // Counted in what is said: "130" takes as long as its three words.
+  final length = plainText(text).length;
 
   final added = <(int, int)>[];
   var place = 0;
   var heard = 0;
   var next = 0;
   for (final (at, rest) in marks) {
+    final said = plainText(text.substring(0, at)).length;
     // Counted from the last mark that was found, so that a word read slowly
     // doesn't put off all that follow.
-    final pace = (total - heard) / max(1, text.length - place);
-    final expected = heard + (at - place) * pace;
+    final pace = (total - heard) / max(1, length - place);
+    final expected = heard + (said - place) * pace;
     final reach = 0.35 * rate + 0.3 * (expected - heard);
     int? best;
     var bestCost = double.infinity;
-    for (var i = next; i < quiet.length; i++) {
-      final (start, end) = quiet[i];
+    for (var i = next; i < silences.length; i++) {
+      final (:start, :end, middle: _) = silences[i];
       final off = ((start + end) / 2 - expected).abs();
       if (off > reach) continue;
       final cost = off - 2 * (end - start);
@@ -186,10 +190,10 @@ SpeechAudio stretchRests(SpeechAudio audio, String text, {double scale = 1}) {
       }
     }
     if (best == null) continue;
-    final (start, end) = quiet[best];
+    final (:start, :end, :middle) = silences[best];
     final missing = (rest.seconds * scale * rate).round() - (end - start);
-    if (missing > 0) added.add(((start + end) ~/ 2, missing));
-    place = at;
+    if (missing > 0) added.add((middle, missing));
+    place = said;
     heard = end;
     next = best + 1;
   }
@@ -208,29 +212,50 @@ SpeechAudio stretchRests(SpeechAudio audio, String text, {double scale = 1}) {
   return SpeechAudio(samples, rate);
 }
 
-/// The stretches inside [audio] where nothing is said, as sample positions.
-List<(int, int)> _quietStretches(SpeechAudio audio) {
+/// How long nothing at all is heard at a rest, in hundredths of a second. A
+/// word has quiet moments too: the lips are shut for up to a tenth of a
+/// second before a "p", and a soft "th" is hardly louder than a breath. A
+/// rest put there would break the word in two.
+const _silentFrames = 12;
+
+/// The stretches inside [audio] where the voice rests, as sample positions,
+/// with the middle of the silence in each.
+List<({int start, int end, int middle})> _silences(SpeechAudio audio) {
   final samples = audio.samples;
   final frame = audio.sampleRate ~/ 100;
+  final levels = [
+    for (var at = 0; at + frame <= samples.length; at += frame)
+      _loudest(samples, at, at + frame),
+  ];
+  final loudest = levels.fold(0.0, max);
+  final silences = <({int start, int end, int middle})>[];
+  for (var i = 0; i < levels.length; i++) {
+    if (levels[i] >= loudest * 0.04) continue;
+    final start = i;
+    // The longest silence in it.
+    var (from, to) = (i, i);
+    var since = i;
+    for (; i < levels.length && levels[i] < loudest * 0.04; i++) {
+      if (levels[i] >= loudest * 0.01) {
+        since = i + 1;
+      } else if (i + 1 - since > to - from) {
+        (from, to) = (since, i + 1);
+      }
+    }
+    if (start == 0 || i == levels.length || to - from < _silentFrames) continue;
+    silences.add((
+      start: start * frame,
+      end: i * frame,
+      middle: (from + to) * frame ~/ 2,
+    ));
+  }
+  return silences;
+}
+
+double _loudest(Float32List samples, int from, int to) {
   var loudest = 0.0;
-  for (final sample in samples) {
-    loudest = max(loudest, sample.abs());
+  for (var i = from; i < to; i++) {
+    loudest = max(loudest, samples[i].abs());
   }
-  final limit = loudest * 0.04;
-  final stretches = <(int, int)>[];
-  int? since;
-  for (var at = 0; at + frame <= samples.length; at += frame) {
-    var isQuiet = true;
-    for (var i = at; i < at + frame && isQuiet; i++) {
-      isQuiet = samples[i].abs() < limit;
-    }
-    if (isQuiet) {
-      since ??= at;
-    } else if (since != null) {
-      // Shorter ones are inside words, before a "t" or a "k".
-      if (since > 0 && at - since >= 7 * frame) stretches.add((since, at));
-      since = null;
-    }
-  }
-  return stretches;
+  return loudest;
 }

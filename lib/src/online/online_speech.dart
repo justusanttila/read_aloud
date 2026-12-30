@@ -93,6 +93,10 @@ class OnlineSpeech implements SpeechMaker {
   String soundOf(String text, {required String voice}) => text;
 
   /// Each reading would be paid for, and many services give the same again.
+  /// Each part would be a request of its own.
+  @override
+  bool get readsApart => false;
+
   @override
   bool get variesByTake => false;
 

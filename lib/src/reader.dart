@@ -32,8 +32,9 @@ class SpokenSentence {
 }
 
 /// Reads a text of any length with [engine], a sentence at a time. Short
-/// sentences are read together with their neighbours, and one too long for
-/// the model is made in pieces, cut at commas.
+/// sentences are read together with their neighbours, unless the voice reads
+/// them well alone ([SpeechMaker.readsApart]), and one too long for the model
+/// is made in pieces, cut at commas.
 class SpeechReader {
   const SpeechReader(this.engine, {this.atOnce = 1});
 
@@ -68,6 +69,8 @@ class SpeechReader {
     // A faster voice rests less too.
     final restScale = engine.hasSpeed ? pauses / speed : pauses;
     bool fits(String text) => engine.fits(text, voice: voice);
+    List<TextSentence> join(List<TextSentence> sentences) =>
+        engine.readsApart ? sentences : joinShort(text, sentences, fits);
     final sentences = [
       for (final sentence in splitSentences(text.substring(from)))
         TextSentence(
@@ -82,7 +85,7 @@ class SpeechReader {
         text,
         sentences,
         crowdLinesIn(text),
-        fits,
+        join,
       ))
         for (final line in cutAtGaps(text, sentence))
           for (final part
@@ -143,7 +146,9 @@ class SpeechReader {
       yield SpokenSentence(
         start: piece.start,
         end: piece.end,
-        audio: stretchRests(audio, piece.of(text), scale: restScale),
+        audio: engine.readsApart
+            ? audio
+            : stretchRests(audio, piece.of(text), scale: restScale),
         pauseAfter: _pause(
           restScale * restAfter(text, piece, endsSentence: endsSentence),
         ),
@@ -155,24 +160,22 @@ class SpeechReader {
 
 final _hasWords = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
-/// [sentences], the short ones joined, with how many voices read each. What a
+/// [sentences], the short ones put together by [join], with how many voices read each. What a
 /// crowd says is cut from what is told around it.
 List<(TextSentence, int voices)> _bySpeakers(
   String text,
   List<TextSentence> sentences,
   List<CrowdLine> crowds,
-  bool Function(String piece) fits,
+  List<TextSentence> Function(List<TextSentence> sentences) join,
 ) {
   if (crowds.isEmpty) {
-    return [
-      for (final sentence in joinShort(text, sentences, fits)) (sentence, 1),
-    ];
+    return [for (final sentence in join(sentences)) (sentence, 1)];
   }
   final notes = [for (final crowd in crowds) ?crowd.note];
   final parts = <(TextSentence, int voices)>[];
   final told = <TextSentence>[];
   void tell() {
-    parts.addAll([for (final part in joinShort(text, told, fits)) (part, 1)]);
+    parts.addAll([for (final part in join(told)) (part, 1)]);
     told.clear();
   }
 

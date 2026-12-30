@@ -100,4 +100,28 @@ void main() {
     final audio = sound([2000]);
     expect(turns(stretchRests(audio, 'Oh yes—I know it is late.')), [2000]);
   });
+
+  test('no rest is put inside a word', () {
+    // The mouth is shut before the "c", where the voice hurries on.
+    expect(turns(stretchRests(sound([900, 100, 1500]), 'Is it? Coming now.')), [
+      900,
+      100,
+      1500,
+    ]);
+
+    // A soft "th" is quiet for longer, but not silent.
+    final samples = sound([700, 200, 1600]).samples;
+    samples.fillRange(700, 900, 0.015);
+    expect(
+      turns(stretchRests(SpeechAudio(samples, 1000), 'Is it? Thirty now.')),
+      [700, 200, 1600],
+    );
+  });
+
+  test('a number counts for as long as it takes to say', () {
+    // The voice also rests after "Chapter".
+    final audio = sound([600, 200, 900, 200, 800]);
+    const text = 'Chapter 777: Go on now, he said.';
+    expect(turns(stretchRests(audio, text)), [600, 200, 900, 320, 800]);
+  });
 }

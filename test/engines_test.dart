@@ -384,6 +384,26 @@ void main() {
       'One thousand two hundred fifty coins, twenty-first, '
       'five million dollars, one pound at 10:30, ten to twelve men.',
     );
+    // Left as digits, "122-meter" was read as "one twenty-two meter".
+    expect(
+      phononText(
+        r'A 122-meter wall, a 122-year-old elf, 10-12-year-olds, '
+        r'a 2.5-meter gap, a $100-dress',
+      ),
+      'A one hundred twenty-two meter wall, a one hundred twenty-two year old '
+      'elf, ten to twelve year olds, a two point five meter gap, '
+      'a one hundred dollar dress.',
+    );
+    expect(
+      phononText('HP:122, STR122, mid-1980s, No.122, total 122: HP -122'),
+      'HP, one hundred twenty-two, STR one hundred twenty-two, '
+      'mid nineteen eighties, No. one hundred twenty-two, '
+      'total one hundred twenty-two, HP minus one hundred twenty-two.',
+    );
+    expect(
+      phononText('At 10:30 on 2024-12-30, 3:2 in B122, F-22, 5x5, v1.2.3'),
+      'At 10:30 on 2024-12-30, 3:2 in B122, F-22, 5x5, v1.2.3.',
+    );
   });
 
   test('Phonon splits words into the likeliest pieces it knows', () {

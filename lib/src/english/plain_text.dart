@@ -10,10 +10,24 @@ final _unspoken = RegExp(
 );
 final _marked = RegExp(r'[\u{100}-\u{1eff}]', unicode: true);
 final _accents = RegExp(r'\p{M}', unicode: true);
-final _range = RegExp(r'(?<![\d,.-])(\d+)\s?[-–]\s?(\d+)(?![\d-]|[,.]\d)');
+final _range = RegExp(r'(?<![\d,.-])(\d+)\s?[-–]\s?(\d+)(?!-?\d|[,.]\d)');
+
+/// Where a number is written against what comes before it, as in "HP:122",
+/// "STR122", "mid-1980s" and "p.12". "B122" and "F-22" are names.
+final _againstNumber = RegExp(
+  r'(?:(?<=\p{L}{2})-?|(?<=\p{L})([:.,]))(?=\d)',
+  unicode: true,
+);
+final _minus = RegExp(r'(?<=^|[\s("])[-−](?=\d)', multiLine: true);
+
+/// A number, with the hyphen that ties it to a word, as in "a 122-meter wall".
+/// Left as digits, that one was read as "one twenty-two". Times, dates,
+/// scores and the numbers in names stay as they are.
 final _number = RegExp(
-  r'(?<![\p{L}\d:.,-])([$€£¥]?)(\d{1,3}(?:,\d{3})+|\d+)((?:\.\d+)?)(\p{L}*)'
-  r'(?![\d:-]|[,.]\d)(?: (hundred|thousand|million|billion|trillion)\b)?',
+  r'(?<![\p{L}\d]|\d[:.,-]|\p{L}-|(?<!\.)\.)'
+  r'([$€£¥]?)(\d{1,3}(?:,\d{3})+|\d+)((?:\.\d+)?)(\p{L}*)'
+  r'(?!\p{L}|[:.,-]?\d)'
+  r'(?:[ -](hundred|thousand|million|billion|trillion)\b)?(-(?=\p{L}))?',
   unicode: true,
 );
 
@@ -168,6 +182,8 @@ String plainText(String text) => text
       final (from, to) = (BigInt.parse(match[1]!), BigInt.parse(match[2]!));
       return '${match[1]}${from < to ? ' to ' : ' '}${match[2]}';
     })
+    .replaceAllMapped(_againstNumber, (match) => '${match[1] ?? ''} ')
+    .replaceAll(_minus, 'minus ')
     .replaceAllMapped(_number, _spoken)
     .replaceAllMapped(_laugh, _laughed)
     .replaceAllMapped(_scream, (match) => '${match[1]}a-aah')
@@ -259,8 +275,10 @@ String _spoken(Match match) {
     ...words,
     ?scale,
     if (currency != null)
-      match[2] == '1' && match[3]!.isEmpty && scale == null
+      // "A five dollar bill."
+      match[6] != null || match[2] == '1' && match[3]!.isEmpty && scale == null
           ? currency.$1
           : currency.$2,
+    if (match[6] != null) '',
   ].join(' ');
 }

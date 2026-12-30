@@ -178,3 +178,12 @@ which makes it about a third faster. The voices are from
 [the makers](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning)
 and, for Kokoro's,
 [from others](https://huggingface.co/lineofflight/pocket-tts-kokoro-voices).
+
+## License
+
+The code is MIT: see [LICENSE](LICENSE). The files made by others keep their
+own licence, Apache 2.0: `assets/phonon/voice_weights.bin`
+(`assets/phonon/LICENSE-phonon.txt`), and the dictionary and guesser in
+`example/assets/english` (`LICENSE-misaki.txt` there). The voice models aren't
+part of the package; each is downloaded from its makers' or converters' pages
+under the licence in the table above.

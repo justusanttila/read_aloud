@@ -89,7 +89,8 @@ each part up to a colon, a dash or an ellipsis, is a piece of its own, and no
 rest has to be looked for in the sound. Pocket TTS is a storyteller
 (`readsPassages`): it reads up to about 200 letters at once and rests by
 itself, and its audio is cut back into sentences, so the app still knows where
-the voice is. The first piece is one sentence, so that the wait is short.
+the voice is. It starts with short pieces, so that nothing has to be
+waited for.
 
 The rests at full stops, ellipses, dashes and paragraphs are set in
 `lib/src/rests.dart`, as the models rest about as long at each. `pauses` makes

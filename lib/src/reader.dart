@@ -107,54 +107,63 @@ class SpeechReader {
               (piece, voices: voices, endsSentence: ends.contains(piece.end)),
     ];
     if (engine.readsPassages) {
-      cut.removeWhere((piece) => piece.$1.end <= from);
-      if (cut.firstOrNull case (
-        final piece,
-        :final voices,
-        :final endsSentence,
-      ) when piece.start < from || inside(piece).length > 1) {
+      bool remembers(TextSentence piece) => engine.remembers(
+        withoutStackedQuotes(piece.of(text)),
+        voice: voice,
+        speed: speed,
+        steps: steps,
+      );
+      // Nothing is heard until the first piece is made, and what comes next
+      // has to be made while that is heard. So the pieces are short at first,
+      // each at most half as long as all before it, unless it is one sentence
+      // or was made before.
+      var before = 0;
+      for (var i = 0; i < cut.length; i++) {
+        final (piece, :voices, :endsSentence) = cut[i];
+        if (piece.end <= from) {
+          cut.removeAt(i--);
+          continue;
+        }
         final told = inside(piece);
-        final starts = (told.isEmpty ? [piece] : told).every(
-          (sentence) => sentence.start >= from || sentence.end <= from,
+        final startsInside = (told.isEmpty ? [piece] : told).any(
+          (sentence) => sentence.start < from && sentence.end > from,
         );
-        if (!starts ||
-            !engine.remembers(
-              withoutStackedQuotes(piece.of(text)),
-              voice: voice,
-              speed: speed,
-              steps: steps,
-            )) {
-          // Nothing is heard until the first piece is made, so that is short.
-          cut.removeAt(0);
-          final rest = [
-            for (final sentence in told)
-              if (sentence.end > from) sentence,
-          ];
-          final end = rest.firstOrNull?.end ?? piece.end;
-          final start = max(piece.start, from);
+        final isShort =
+            piece.end - piece.start <= before ~/ 2 || told.length < 2;
+        if (startsInside || !(isShort || remembers(piece))) {
+          final rest = told.where((sentence) => sentence.end > from).toList();
+          var last = rest.isEmpty ? 0 : 1;
+          while (last < rest.length &&
+              rest[last].end - rest.first.start <= before ~/ 2) {
+            last++;
+          }
+          final end = last == 0 ? piece.end : rest[last - 1].end;
+          final start = max(rest.firstOrNull?.start ?? piece.start, from);
           final skipped = text.substring(start, end);
-          cut.insertAll(0, [
-            (
+          cut[i] = (
+            TextSentence(
+              start + skipped.length - skipped.trimLeft().length,
+              end,
+              endsParagraph: last == 0
+                  ? piece.endsParagraph
+                  : rest[last - 1].endsParagraph,
+            ),
+            voices: voices,
+            endsSentence: last > 0 || endsSentence,
+          );
+          if (last < rest.length) {
+            cut.insert(i + 1, (
               TextSentence(
-                start + skipped.length - skipped.trimLeft().length,
-                end,
-                endsParagraph: rest.firstOrNull?.endsParagraph ?? false,
+                rest[last].start,
+                piece.end,
+                endsParagraph: piece.endsParagraph,
               ),
               voices: voices,
-              endsSentence: rest.isNotEmpty || endsSentence,
-            ),
-            if (rest.length > 1)
-              (
-                TextSentence(
-                  rest[1].start,
-                  piece.end,
-                  endsParagraph: piece.endsParagraph,
-                ),
-                voices: voices,
-                endsSentence: endsSentence,
-              ),
-          ]);
+              endsSentence: endsSentence,
+            ));
+          }
         }
+        before += cut[i].$1.end - cut[i].$1.start;
       }
     }
     final pieces = cut.iterator;

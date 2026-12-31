@@ -92,7 +92,8 @@ class _Storyteller extends _Engine {
 void main() {
   test('a storyteller reads passages, told sentence by sentence', () async {
     const lines = [
-      'The gate was shut, and it had been for many years.',
+      'The gate was shut, and it had been for as many years as anyone there '
+          'could remember.',
       'Nobody came. Nobody knew why.',
       'Chapter Two',
       'He ran. He hid.',
@@ -111,7 +112,7 @@ void main() {
       lines[0],
       '${lines[1]}\n${lines[2]}',
       lines[3],
-    ], reason: 'the first is short, and a title doesn’t run into the text');
+    ], reason: 'a title doesn’t run into the text');
     expect(sentences.map(of), [
       lines[0],
       'Nobody came.',
@@ -125,7 +126,7 @@ void main() {
     expect((await tell('He hid')).map(of), ['He hid.']);
     expect(engine.read, isEmpty);
     engine.read.clear();
-    expect((await tell('years')).map(of).first, 'years.');
+    expect((await tell('remember')).map(of).first, 'remember.');
     // "Nobody came" and half the rest after it.
     expect(sentences[1].audio.samples.length, closeTo(110 + 100, 1));
     expect(sentences[1].pauseAfter, Duration.zero);
@@ -142,6 +143,18 @@ void main() {
       [for (final part in parts) part.samples.length],
       [closeTo(480, 40), closeTo(520, 40)],
     );
+  });
+
+  test('a storyteller starts with short pieces, so nobody waits', () async {
+    final engine = _Storyteller();
+    final sentences = await SpeechReader(
+      engine,
+    ).read('He ran away. ' * 24, voice: 'v').toList();
+    expect(
+      [for (final piece in engine.read) 'He'.allMatches(piece).length],
+      [1, 1, 1, 1, 1, 2, 1, 3, 5, 7, 1],
+    );
+    expect(sentences, hasLength(24));
   });
 
   test(

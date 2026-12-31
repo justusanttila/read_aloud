@@ -1,0 +1,23 @@
+Pocket TTS, by Kyutai (https://kyutai.org/pocket-tts), is used under the
+Creative Commons Attribution 4.0 International licence:
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+The model, https://huggingface.co/kyutai/pocket-tts, was converted to ONNX and
+compressed by others: https://huggingface.co/theoracleguy/pocket-tts-onnx-v2.
+The app changes the converted file so that the size of its memory is open.
+
+The voices, from https://huggingface.co/kyutai/tts-voices:
+
+- Alba is by Alba MacKenna, under the same licence.
+- Anna, Vera, Fantine, Eponine, Azelma, Eve, Mary, Jane, Charles, Paul, George
+  and Michael are speakers of the Voice Cloning Toolkit (VCTK) of the
+  University of Edinburgh, https://datashare.ed.ac.uk/handle/10283/3443, under
+  the same licence.
+- Bill Boerst, Caro Davy, Peter Yearsley and Stuart Bell are readers of
+  LibriVox, https://librivox.org, whose recordings are in the public domain.
+- Javert and Marius were given by volunteers of Kyutai's voice donation
+  project, under CC0.
+- Heart, Nicole, Emma and Fable are copied from Kokoro,
+  https://huggingface.co/hexgrad/Kokoro-82M, under the Apache License 2.0,
+  https://www.apache.org/licenses/LICENSE-2.0, by
+  https://huggingface.co/lineofflight/pocket-tts-kokoro-voices.

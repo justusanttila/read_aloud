@@ -42,8 +42,9 @@ const _rest = 0.25;
 typedef HeldPart = ({String text, int letters, int after});
 
 /// [text] cut around what ends in a vowel written long, which is written there
-/// as the model knows the word.
-List<HeldPart> heldParts(String text) {
+/// as the model knows the word. For a voice that [readsSounds] only the words
+/// are, and not "Mmmm" and "Kyaaaa", which it says well as they stand.
+List<HeldPart> heldParts(String text, {bool readsSounds = false}) {
   final parts = <HeldPart>[];
   var from = 0;
   void add(int to) {
@@ -53,8 +54,11 @@ List<HeldPart> heldParts(String text) {
     }
   }
 
-  final found = [..._held.allMatches(text), ..._hum.allMatches(text)]
-    ..sort((a, b) => a.start.compareTo(b.start));
+  final found = [
+    for (final match in _held.allMatches(text))
+      if (!readsSounds || !_isCry(match)) match,
+    if (!readsSounds) ..._hum.allMatches(text),
+  ]..sort((a, b) => a.start.compareTo(b.start));
   for (final match in found) {
     final breath = _breath
         .allMatches(text.substring(from, match.start))
@@ -77,7 +81,7 @@ List<HeldPart> heldParts(String text) {
     var rest = match[4]!;
     if (match[3]!.toLowerCase() == 'a') {
       // "Kyah" came out as "car", while "Gwah" and "Ah" are clear.
-      final isCry = match[1]!.toLowerCase().endsWith('y');
+      final isCry = _isCry(match);
       final ends = rest.isEmpty || rest.toLowerCase() == 'h';
       written = written[0];
       if (ends) rest = isCry ? '' : 'h';
@@ -97,13 +101,18 @@ List<HeldPart> heldParts(String text) {
   return parts;
 }
 
+/// "Kyaaaa", and not "Yeees" or "Gwaaah".
+bool _isCry(RegExpMatch match) =>
+    match[1]!.toLowerCase().endsWith('y') && match[3]!.toLowerCase() == 'a';
+
 /// Has [speak] read [text], and holds the vowels that are written long. The
 /// models say such a word as another one, or no longer than usual.
 Future<SpeechAudio?> speakHeld(
   String text,
-  Future<SpeechAudio?> Function(String part) speak,
-) async {
-  final parts = heldParts(text);
+  Future<SpeechAudio?> Function(String part) speak, {
+  bool readsSounds = false,
+}) async {
+  final parts = heldParts(text, readsSounds: readsSounds);
   if (parts.every((part) => part.letters == 0)) return speak(text);
   final made = <SpeechAudio>[];
   for (final part in parts) {

@@ -107,7 +107,9 @@ can leave them out of its build, as `example/pubspec.yaml` does.
 
 A word that any voice says wrong can be written out in plain letters:
 `RespellingMaker(maker, Respellings({'Omui': 'oh-moo-ee'}))` reads "Omui-sama"
-and "Omui's" that way too. Put it around the maker of a `SpeechMemory`.
+and "Omui's" that way too. Phonon and Pocket TTS stumble over different words, so
+a spelling that helps one may not suit the other; Pocket also needs the
+syllables kept apart (`joined: model.joinsSyllables`). Put it around the maker of a `SpeechMemory`.
 
 `SpeechMemory` keeps the last ten minutes or so of audio, so that going back
 in the text needs no waiting: read from `memory.over(engine, name: ...)`.

@@ -1,9 +1,10 @@
 import '../english/plain_text.dart';
 
 /// Tidies [text] towards what Pocket TTS was trained to read. It rests at
-/// dashes, semicolons and ellipses by itself, so they stay.
+/// dashes, semicolons and ellipses by itself, so they stay. "Mmm" and "Kyaaa"
+/// came out better as they are written than in the spellings Phonon needs.
 String pocketText(String text) => asSentence(
-  plainText(text)
+  plainText(text, readsSounds: true)
       // It rests longer at three dots than at the one sign for them.
       .replaceAll(RegExp(r'…+|\.{2,}'), '...')
       .replaceAll(

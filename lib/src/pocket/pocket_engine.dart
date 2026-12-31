@@ -146,7 +146,7 @@ class PocketEngine extends SpeechEngine {
     double speed = 1,
     int? steps,
     int take = 0,
-  }) => speakHeld(text, (part) => _say(part, voice, take));
+  }) => speakHeld(text, (part) => _say(part, voice, take), readsSounds: true);
 
   Future<SpeechAudio?> _say(String text, String voice, int take) async {
     final tidy = pocketText(text);

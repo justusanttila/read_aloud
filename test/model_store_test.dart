@@ -44,6 +44,33 @@ void main() {
 
   File file(String path) => File(p.join(root.path, model.directory, path));
 
+  test('what copies a voice is downloaded and deleted by itself', () async {
+    const pocket = SpeechModel.pocket;
+    final asked = <String>[];
+    server.listen((request) async {
+      asked.add(request.uri.pathSegments.last);
+      request.response.statusCode = HttpStatus.notFound;
+      await request.response.close();
+    });
+    await expectLater(
+      store.downloadCopier(pocket),
+      emitsThrough(emitsError(isA<HttpException>())),
+    );
+    expect(asked, ['mimi_encoder.onnx']);
+    expect(await store.hasCopier(pocket), isFalse);
+    final copier = File(
+      p.join(store.directoryOf(pocket).path, pocket.copier!.path),
+    );
+    await copier.create(recursive: true);
+    await (await copier.open(
+      mode: FileMode.write,
+    )).truncate(pocket.copier!.bytes).then((file) => file.close());
+    expect(await store.hasCopier(pocket), isTrue);
+    expect(await store.hasCopier(model), isFalse);
+    await store.delete(pocket);
+    expect(await copier.exists(), isFalse);
+  });
+
   test('a damaged file is not kept', () async {
     server.listen((request) async {
       request.response.add(List.filled(licence.bytes, 65));

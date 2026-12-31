@@ -49,6 +49,14 @@ makers, and must not use it to pass for a real person. Two more of the makers'
 English voices, Cosette and Jean, are left out, as their recordings may not be
 used commercially.
 
+Pocket TTS can also copy a voice from a recording of 4 to 12 seconds, on the
+device. `ModelStore.downloadCopier` gets the part that listens (40 MB,
+[KevinAHM's ONNX export](https://huggingface.co/KevinAHM/pocket-tts-onnx),
+CC BY 4.0), `readRecording` opens a WAV or MP3 file, and `copyVoice` makes the
+voice, which is then used and removed like Phonon's own ones. The recording
+isn't kept. Kyutai forbids copying anyone's voice without their consent, so an
+app has to ask for that.
+
 Chatterbox reads in the voice of a recording, has no speed setting, and acts
 out `[laugh]`, `[sigh]` and the like. It is slower than playback on the
 processors tried so far. Its makers' own code marks the audio with a watermark
@@ -78,7 +86,10 @@ copies `example/assets/english` and lists it among its own assets.
 Short sentences of a paragraph are read together, so one piece of audio can
 cover a few of them. Phonon reads them well alone: with it each sentence, and
 each part up to a colon, a dash or an ellipsis, is a piece of its own, and no
-rest has to be looked for in the sound.
+rest has to be looked for in the sound. Pocket TTS is a storyteller
+(`readsPassages`): it reads up to about 200 letters at once and rests by
+itself, and its audio is cut back into sentences, so the app still knows where
+the voice is. The first piece is one sentence, so that the wait is short.
 
 The rests at full stops, ellipses, dashes and paragraphs are set in
 `lib/src/rests.dart`, as the models rest about as long at each. `pauses` makes

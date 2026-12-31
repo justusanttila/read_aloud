@@ -115,6 +115,9 @@ class RespellingMaker implements SpeechMaker {
   bool get readsApart => _maker.readsApart;
 
   @override
+  bool get readsPassages => _maker.readsPassages;
+
+  @override
   bool get variesByTake => _maker.variesByTake;
 
   @override
@@ -124,6 +127,19 @@ class RespellingMaker implements SpeechMaker {
   @override
   String soundOf(String text, {required String voice}) =>
       _maker.soundOf(_respellings.apply(text), voice: voice);
+
+  @override
+  bool remembers(
+    String text, {
+    required String voice,
+    double speed = 1,
+    int? steps,
+  }) => _maker.remembers(
+    _respellings.apply(text),
+    voice: voice,
+    speed: speed,
+    steps: steps,
+  );
 
   @override
   Future<SpeechAudio?> speak(

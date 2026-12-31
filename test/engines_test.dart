@@ -8,9 +8,11 @@ import 'package:path/path.dart' as p;
 import 'package:read_aloud/read_aloud.dart';
 import 'package:read_aloud/src/chatterbox/chatterbox_text.dart';
 import 'package:read_aloud/src/chatterbox/sound_picker.dart';
+import 'package:read_aloud/src/frames.dart' show resampled;
 import 'package:read_aloud/src/phonon/phonon_text.dart';
 import 'package:read_aloud/src/phonon/phonon_voice.dart';
 import 'package:read_aloud/src/piece_tokenizer.dart';
+import 'package:read_aloud/src/pocket/pocket_copier.dart' show soundToCopy;
 import 'package:read_aloud/src/pocket/pocket_engine.dart';
 import 'package:read_aloud/src/pocket/pocket_text.dart';
 import 'package:read_aloud/src/runtime/neural_runtime.dart';
@@ -503,6 +505,102 @@ void main() {
 
       await engine.close();
       expect(runtime.held, 0, reason: 'everything is given back');
+    },
+  );
+
+  test('Pocket copies the voice of a recording', () async {
+    final other = SpeechModel.pocket.voices.first.id;
+    await write('pocket/voices/$other.safetensors', _pocketVoice());
+    await write('pocket/onnx/flow_lm_main_int8.onnx', [1]);
+    // Two moments of what is heard, and then all that is remembered of them.
+    runtime.replies['mimi_encoder.onnx'] = (_) => {
+      'latents': List.filled(2 * 1024, 3),
+    };
+    runtime.replies['flow_lm_main_int8.onnx'] = (_) => {
+      'conditioning': [0],
+      'eos_logit': [0],
+      for (var i = 0; i < 18; i++)
+        'out_state_$i': List.filled(2 * 3 * 1024, i / 2),
+    };
+    final store = ModelStore(root);
+    const rate = 48000;
+    final speech = Float32List(rate * 6);
+    for (var i = rate; i < rate * 5.5; i++) {
+      speech[i] = 0.01 * sin(i / 40);
+    }
+
+    await copyVoice(
+      SpeechModel.pocket,
+      store,
+      'mine',
+      SpeechAudio(speech, rate),
+      runtime: runtime,
+    );
+
+    final [(_, ear), (_, listener)] = runtime.runs;
+    final heard = ear.values.single;
+    expect(heard.length % 1920, 0);
+    expect(heard.length / 24000, closeTo(4.6, 0.1), reason: 'no silence');
+    expect(heard.fold<num>(0, max), greaterThan(0.1));
+    expect(heard.skip(heard.length - 1920), everyElement(0));
+    expect(listener['text_embeddings'], hasLength(2 * 1024));
+    expect(listener['state_2'], [1], reason: 'after the beginning');
+    final memory = listener['state_3']!;
+    expect(memory, hasLength(2 * 3 * 1024));
+    expect(memory.take(2), [1, 1], reason: 'the first moment of another');
+    expect(memory[1024], 0);
+    expect(memory[3 * 1024], 1, reason: 'the values start anew');
+    expect(runtime.held, 0, reason: 'everything is given back');
+
+    expect(await store.hasVoice(SpeechModel.pocket, 'mine'), isTrue);
+    final voice = PocketVoice.decode(
+      await File(
+        p.join(root.path, 'pocket/voices/mine.safetensors'),
+      ).readAsBytes(),
+    );
+    expect(voice.length, 3);
+    expect(voice.layer(4, 3), everyElement(6));
+  });
+
+  test('a voice is copied from whole words, and enough of them', () {
+    SpeechAudio said(List<(double seconds, bool loud)> parts) {
+      final samples = <double>[];
+      for (final (seconds, loud) in parts) {
+        for (var i = 0; i < seconds * 24000; i++) {
+          samples.add(loud ? 0.3 * sin(i / 20) : 0);
+        }
+      }
+      return SpeechAudio(Float32List.fromList(samples), 24000);
+    }
+
+    final long = soundToCopy(said([(9, true), (0.3, false), (9, true)]));
+    expect(long.length / 24000, closeTo(9.1, 0.1), reason: 'ends at the rest');
+    final endless = soundToCopy(said([(30, true)]));
+    expect(endless.length / 24000, closeTo(12.1, 0.1));
+    for (final short in [
+      said([(5, false), (2, true), (5, false)]),
+      said([(9, false)]),
+      said([]),
+    ]) {
+      expect(() => soundToCopy(short), throwsA(isA<RecordingTooShort>()));
+    }
+  });
+
+  test(
+    'another number of samples keeps the tone, and what is too high goes',
+    () {
+      double loudness(int hertz) {
+        final sound = Float32List(48000);
+        for (var i = 0; i < sound.length; i++) {
+          sound[i] = sin(2 * pi * hertz * i / 48000);
+        }
+        final made = resampled(sound, 48000, 24000);
+        expect(made, hasLength(24000));
+        return made.skip(1000).take(20000).fold(0.0, (a, b) => max(a, b.abs()));
+      }
+
+      expect(loudness(1000), closeTo(1, 0.02));
+      expect(loudness(14000), lessThan(0.02));
     },
   );
 

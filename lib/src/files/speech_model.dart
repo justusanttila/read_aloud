@@ -45,6 +45,7 @@ class SpeechModel {
     this.slowest = 0.5,
     this.fastest = 2,
     this.joinsSyllables = true,
+    this.copier,
   });
 
   /// Stable, so apps can save which model was chosen.
@@ -84,6 +85,14 @@ class SpeechModel {
   /// the syllables in one, as "ohmooee". Otherwise it is given "oh-moo-ee"
   /// (see `Respellings`).
   final bool joinsSyllables;
+
+  /// The network that hears a voice in a recording, for a model that can copy
+  /// one (see `copyVoice`). It isn't among the [files], as only that needs it:
+  /// `ModelStore.downloadCopier` gets it.
+  final ModelFile? copier;
+
+  /// Whether it can read in the voice of a recording.
+  bool get copiesVoices => copier != null;
 
   int get bytes => files.fold(0, (sum, file) => sum + file.bytes);
 
@@ -449,6 +458,13 @@ class SpeechModel {
     licence: 'CC BY 4.0',
     licenceUrl: 'https://huggingface.co/kyutai/pocket-tts',
     voices: _pocketVoices,
+    copier: ModelFile(
+      'onnx/mimi_encoder.onnx',
+      39768446,
+      '853e2ca623b8782d94c3745ec6133bfdff7ce33d9b11128bd29ea03f28d76e3d',
+      remotePath: 'mimi_encoder.onnx',
+      source: _pocketCopierSource,
+    ),
     files: [
       ModelFile(
         'onnx/text_conditioner.onnx',
@@ -1349,6 +1365,13 @@ const _pocketSource =
 const _pocketMakersSource =
     'https://huggingface.co/kyutai/pocket-tts-without-voice-cloning/resolve/'
     '0fc18535ef60b43603130f82832a2b6dbbe6b04b/languages/english';
+
+/// The conversion above leaves out what hears a voice. This one is of the
+/// April model, whose ear is the same but for a small difference in the last
+/// step: a voice copied with it comes out as the makers' own file of it does.
+const _pocketCopierSource =
+    'https://huggingface.co/KevinAHM/pocket-tts-onnx/resolve/'
+    '58a6d00cf13d239b6748cb0769f35c580a8f606c/onnx/english_2026-04';
 
 /// Voices of Kokoro's that others had the model listen to.
 const _pocketKokoroSource =

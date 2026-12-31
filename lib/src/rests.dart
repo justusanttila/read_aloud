@@ -212,6 +212,54 @@ SpeechAudio stretchRests(SpeechAudio audio, String text, {double scale = 1}) {
   return SpeechAudio(samples, rate);
 }
 
+/// Cuts [audio], which reads the passage of [text] from [start] on, where the
+/// sentences that end at [ends] do: in the middle of the silence nearest to
+/// where each should come. Played on, the parts sound as they did before.
+List<SpeechAudio> cutAtSentences(
+  SpeechAudio audio,
+  String text,
+  int start,
+  List<int> ends,
+) {
+  final samples = audio.samples;
+  final silences = _silences(audio);
+  int saidTo(int end) => plainText(text.substring(start, end)).length;
+  final length = max(1, saidTo(ends.last));
+  final parts = <SpeechAudio>[];
+  var from = 0;
+  var next = 0;
+  var said = 0;
+  for (final end in ends.take(ends.length - 1)) {
+    final now = saidTo(end);
+    // Counted from the last one, so that a sentence read slowly doesn't put
+    // off those that follow.
+    final expected =
+        from + (samples.length - from) * (now - said) / max(1, length - said);
+    final reach = 0.35 * audio.sampleRate + 0.3 * (expected - from);
+    var best = expected.round();
+    var bestCost = double.infinity;
+    for (var i = next; i < silences.length; i++) {
+      final (:start, :end, :middle) = silences[i];
+      final off = (middle - expected).abs();
+      final cost = off - 2 * (end - start);
+      if (off > reach || cost >= bestCost) continue;
+      (best, bestCost, next) = (middle, cost, i + 1);
+    }
+    best = best.clamp(from, samples.length);
+    parts.add(
+      SpeechAudio(
+        Float32List.sublistView(samples, from, best),
+        audio.sampleRate,
+      ),
+    );
+    (from, said) = (best, now);
+  }
+  return [
+    ...parts,
+    SpeechAudio(Float32List.sublistView(samples, from), audio.sampleRate),
+  ];
+}
+
 /// How long nothing at all is heard at a rest, in hundredths of a second. A
 /// word has quiet moments too: the lips are shut for up to a tenth of a
 /// second before a "p", and a soft "th" is hardly louder than a breath. A

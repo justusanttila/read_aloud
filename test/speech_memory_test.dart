@@ -16,6 +16,9 @@ class _Maker implements SpeechMaker {
   bool get readsApart => false;
 
   @override
+  bool get readsPassages => false;
+
+  @override
   bool get stopsAtEllipsis => true;
 
   @override
@@ -26,6 +29,14 @@ class _Maker implements SpeechMaker {
 
   @override
   String soundOf(String text, {required String voice}) => text;
+
+  @override
+  bool remembers(
+    String text, {
+    required String voice,
+    double speed = 1,
+    int? steps,
+  }) => false;
 
   @override
   Future<SpeechAudio?> speak(

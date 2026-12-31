@@ -17,8 +17,11 @@ export 'src/english/word_guesser.dart' show WordGuesser;
 export 'src/files/model_store.dart'
     show DownloadCancelled, DownloadProgress, ModelStore;
 export 'src/files/speech_model.dart';
+export 'src/online/audio_bytes.dart' show readRecording;
 export 'src/online/online_model.dart';
 export 'src/online/online_speech.dart';
+export 'src/pocket/pocket_copier.dart'
+    show RecordingTooShort, copyVoice, shortestToCopy;
 export 'src/reader.dart';
 export 'src/respellings.dart';
 export 'src/speech_engine.dart';

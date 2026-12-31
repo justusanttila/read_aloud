@@ -62,12 +62,24 @@ abstract class SpeechMaker {
   /// and the rests inside have to be found in the sound.
   bool get readsApart;
 
+  /// Whether the voice reads best with a few sentences at a time, as many as
+  /// fit, and rests between them by itself as it should.
+  bool get readsPassages;
+
   /// Whether each take is said a little differently, as a person would.
   bool get variesByTake;
 
   /// What [voice] is given to read for [text]: other sounds for a word are
   /// other audio, though the text is the same.
   String soundOf(String text, {required String voice});
+
+  /// Whether [speak] has the audio of this at hand, and needn't make it.
+  bool remembers(
+    String text, {
+    required String voice,
+    double speed = 1,
+    int? steps,
+  });
 
   /// Makes the audio of one sentence, or null when nothing in it can be read
   /// aloud. A [speed] of 1 is the model's normal pace, and the only one of a
@@ -90,6 +102,9 @@ abstract class SpeechMaker {
 abstract class SpeechEngine implements SpeechMaker {
   @override
   bool get readsApart => false;
+
+  @override
+  bool get readsPassages => false;
 
   /// Opens [model] from the files [store] has downloaded.
   ///
@@ -159,6 +174,14 @@ abstract class SpeechEngine implements SpeechMaker {
 
   @override
   String soundOf(String text, {required String voice}) => text;
+
+  @override
+  bool remembers(
+    String text, {
+    required String voice,
+    double speed = 1,
+    int? steps,
+  }) => false;
 
   /// Frees the model's memory. The engine can't be used afterwards.
   Future<void> close();

@@ -98,7 +98,18 @@ class OnlineSpeech implements SpeechMaker {
   bool get readsApart => false;
 
   @override
+  bool get readsPassages => false;
+
+  @override
   bool get variesByTake => false;
+
+  @override
+  bool remembers(
+    String text, {
+    required String voice,
+    double speed = 1,
+    int? steps,
+  }) => false;
 
   @override
   Future<SpeechAudio?> speak(

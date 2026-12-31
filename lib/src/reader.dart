@@ -34,7 +34,8 @@ class SpokenSentence {
 /// Reads a text of any length with [engine], a sentence at a time. Short
 /// sentences are read together with their neighbours, unless the voice reads
 /// them well alone ([SpeechMaker.readsApart]), and one too long for the model
-/// is made in pieces, cut at commas.
+/// is made in pieces, cut at commas. A voice that [SpeechMaker.readsPassages]
+/// is given several at a time, and its audio is cut into sentences again.
 class SpeechReader {
   const SpeechReader(this.engine, {this.atOnce = 1});
 
@@ -69,18 +70,30 @@ class SpeechReader {
     // A faster voice rests less too.
     final restScale = engine.hasSpeed ? pauses / speed : pauses;
     bool fits(String text) => engine.fits(text, voice: voice);
-    List<TextSentence> join(List<TextSentence> sentences) =>
-        engine.readsApart ? sentences : joinShort(text, sentences, fits);
+    List<TextSentence> join(List<TextSentence> sentences) => engine.readsApart
+        ? sentences
+        : engine.readsPassages
+        ? joinPassages(text, sentences, fits)
+        : joinShort(text, sentences, fits);
+
+    // Passages are the same wherever the reading starts, so that one that was
+    // heard before needn't be made again.
+    final cutFrom = engine.readsPassages ? 0 : from;
     final sentences = [
-      for (final sentence in splitSentences(text.substring(from)))
+      for (final sentence in splitSentences(text.substring(cutFrom)))
         TextSentence(
-          from + sentence.start,
-          from + sentence.end,
+          cutFrom + sentence.start,
+          cutFrom + sentence.end,
           endsParagraph: sentence.endsParagraph,
         ),
     ];
     final ends = {for (final sentence in sentences) sentence.end};
-    final pieces = [
+    List<TextSentence> inside(TextSentence piece) => [
+      for (final sentence in sentences)
+        if (sentence.start >= piece.start && sentence.end <= piece.end)
+          sentence,
+    ];
+    final cut = [
       for (final (sentence, voices) in _bySpeakers(
         text,
         sentences,
@@ -92,7 +105,59 @@ class SpeechReader {
               in engine.stopsAtEllipsis ? [line] : cutAtPauses(text, line))
             for (final piece in cutToFit(text, part, fits))
               (piece, voices: voices, endsSentence: ends.contains(piece.end)),
-    ].iterator;
+    ];
+    if (engine.readsPassages) {
+      cut.removeWhere((piece) => piece.$1.end <= from);
+      if (cut.firstOrNull case (
+        final piece,
+        :final voices,
+        :final endsSentence,
+      ) when piece.start < from || inside(piece).length > 1) {
+        final told = inside(piece);
+        final starts = (told.isEmpty ? [piece] : told).every(
+          (sentence) => sentence.start >= from || sentence.end <= from,
+        );
+        if (!starts ||
+            !engine.remembers(
+              withoutStackedQuotes(piece.of(text)),
+              voice: voice,
+              speed: speed,
+              steps: steps,
+            )) {
+          // Nothing is heard until the first piece is made, so that is short.
+          cut.removeAt(0);
+          final rest = [
+            for (final sentence in told)
+              if (sentence.end > from) sentence,
+          ];
+          final end = rest.firstOrNull?.end ?? piece.end;
+          final start = max(piece.start, from);
+          final skipped = text.substring(start, end);
+          cut.insertAll(0, [
+            (
+              TextSentence(
+                start + skipped.length - skipped.trimLeft().length,
+                end,
+                endsParagraph: rest.firstOrNull?.endsParagraph ?? false,
+              ),
+              voices: voices,
+              endsSentence: rest.isNotEmpty || endsSentence,
+            ),
+            if (rest.length > 1)
+              (
+                TextSentence(
+                  rest[1].start,
+                  piece.end,
+                  endsParagraph: piece.endsParagraph,
+                ),
+                voices: voices,
+                endsSentence: endsSentence,
+              ),
+          ]);
+        }
+      }
+    }
+    final pieces = cut.iterator;
 
     Future<SpeechAudio?> speak(TextSentence piece, int take) async {
       final part = withoutStackedQuotes(piece.of(text));
@@ -143,20 +208,50 @@ class SpeechReader {
       final ((piece, voices: _, :endsSentence), made) = making.removeFirst();
       final (audio, madeIn) = await made;
       if (audio == null) continue;
+      final told = inside(piece);
+      if (engine.readsPassages && told.length > 1) {
+        final parts = cutAtSentences(audio, text, piece.start, [
+          for (final sentence in told) sentence.end,
+        ]);
+        for (final (i, sentence) in told.indexed) {
+          if (sentence.start < from) continue;
+          final part = parts[i];
+          yield SpokenSentence(
+            start: sentence.start,
+            end: sentence.end,
+            audio: part,
+            // The other rests are in the sound.
+            pauseAfter: i < told.length - 1
+                ? Duration.zero
+                : _pause(restScale * _afterPassage(text, piece)),
+            madeIn: madeIn * (part.samples.length / audio.samples.length),
+          );
+        }
+        continue;
+      }
       yield SpokenSentence(
         start: piece.start,
         end: piece.end,
-        audio: engine.readsApart
+        audio: engine.readsApart || engine.readsPassages
             ? audio
             : stretchRests(audio, piece.of(text), scale: restScale),
         pauseAfter: _pause(
-          restScale * restAfter(text, piece, endsSentence: endsSentence),
+          restScale *
+              (engine.readsPassages && endsSentence
+                  ? _afterPassage(text, piece)
+                  : restAfter(text, piece, endsSentence: endsSentence)),
         ),
         madeIn: madeIn,
       );
     }
   }
 }
+
+/// How long a voice that reads whole passages rests after [piece]: at least as
+/// long as it does between the sentences inside, so that nobody hears where
+/// one passage was made and the next begins.
+double _afterPassage(String text, TextSentence piece) =>
+    max(0.6, restAfter(text, piece, endsSentence: true));
 
 final _hasWords = RegExp(r'[\p{L}\p{N}]', unicode: true);
 

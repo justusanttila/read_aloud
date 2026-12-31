@@ -138,6 +138,9 @@ class _Remembering implements SpeechMaker {
   bool get readsApart => _maker.readsApart;
 
   @override
+  bool get readsPassages => _maker.readsPassages;
+
+  @override
   bool get variesByTake => _maker.variesByTake;
 
   @override
@@ -147,6 +150,25 @@ class _Remembering implements SpeechMaker {
   @override
   String soundOf(String text, {required String voice}) =>
       _maker.soundOf(text, voice: voice);
+
+  @override
+  bool remembers(
+    String text, {
+    required String voice,
+    double speed = 1,
+    int? steps,
+  }) =>
+      _memory
+          ._kept[(
+            _name,
+            voice,
+            hasSpeed ? speed : 1,
+            steps,
+            0,
+            soundOf(text, voice: voice),
+          )]
+          ?.bytes !=
+      null;
 
   @override
   Future<SpeechAudio?> speak(

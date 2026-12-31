@@ -169,6 +169,50 @@ List<TextSentence> joinShort(
   return joined;
 }
 
+/// Joins [sentences] into passages, each as long as it can be while it
+/// [fits]. A paragraph is only cut when it is too long for one. A line without
+/// a mark at its end, such as a title, ends its passage: the voice would run
+/// on into the next.
+List<TextSentence> joinPassages(
+  String text,
+  List<TextSentence> sentences,
+  bool Function(String piece) fits,
+) {
+  final passages = <TextSentence>[];
+  void add(int start, TextSentence last) => passages.add(
+    TextSentence(start, last.end, endsParagraph: last.endsParagraph),
+  );
+  bool joins(TextSentence next) {
+    final last = passages.lastOrNull;
+    if (last == null || !fits(text.substring(last.start, next.end))) {
+      return false;
+    }
+    if (last.endsParagraph && !_endMark.hasMatch(last.of(text))) return false;
+    add(passages.removeLast().start, next);
+    return true;
+  }
+
+  for (var i = 0; i < sentences.length;) {
+    var end = i;
+    while (end < sentences.length - 1 && !sentences[end].endsParagraph) {
+      end++;
+    }
+    final paragraph = sentences.sublist(i, end + 1);
+    i = end + 1;
+    if (joins(paragraph.last)) continue;
+    if (fits(text.substring(paragraph.first.start, paragraph.last.end))) {
+      add(paragraph.first.start, paragraph.last);
+      continue;
+    }
+    for (final (at, sentence) in paragraph.indexed) {
+      if (at == 0 || !joins(sentence)) add(sentence.start, sentence);
+    }
+  }
+  return passages;
+}
+
+final _endMark = RegExp('[.!?…。！？][”"’\'»)\\]」』]*\$');
+
 final _clause = RegExp('(?:[,;:，、]|[—–]|--)[”"’\']*\\s*|\\s+');
 
 /// Cuts the sentence at [sentence] into pieces that each satisfy [fits]: at

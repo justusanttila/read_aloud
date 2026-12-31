@@ -20,9 +20,9 @@ const _sampleRate = 24000;
 const _maxTokens = 50;
 
 const _framesPerSecond = 12.5;
-const _layers = 6;
-const _frameSize = 32;
-const _textWidth = 1024;
+const pocketLayers = 6;
+const pocketFrameSize = 32;
+const pocketTextWidth = 1024;
 
 /// What each layer of the model remembers of a moment: 16 keys and 16 values
 /// of 64 numbers each.
@@ -132,6 +132,11 @@ class PocketEngine extends SpeechEngine {
   @override
   bool get stopsAtEllipsis => true;
 
+  /// Measured in three voices: about 0.6 seconds after a sentence and a
+  /// paragraph, 0.45 after an ellipsis, 0.4 at a semicolon.
+  @override
+  bool get readsPassages => true;
+
   @override
   bool fits(String text, {required String voice}) =>
       _tokenizer.encode(pocketText(text)).length <= _maxTokens;
@@ -180,25 +185,38 @@ class PocketEngine extends SpeechEngine {
       tokens.length,
     ]);
     final read = await _reader.run({'token_ids': input});
-    final noFrame = await _runtime.floats(Float32List(0), [1, 0, _frameSize]);
-    final noText = await _runtime.floats(Float32List(0), [1, 0, _textWidth]);
+    final noFrame = await _runtime.floats(Float32List(0), [
+      1,
+      0,
+      pocketFrameSize,
+    ]);
+    final noText = await _runtime.floats(Float32List(0), [
+      1,
+      0,
+      pocketTextWidth,
+    ]);
     final start = await _runtime.floats(Float32List.fromList([0]), [1, 1]);
     final end = await _runtime.floats(Float32List.fromList([1]), [1, 1]);
     // No number at all stands for the beginning.
-    var frame = Float32List(_frameSize)..fillRange(0, _frameSize, double.nan);
+    var frame = Float32List(pocketFrameSize)
+      ..fillRange(0, pocketFrameSize, double.nan);
     // The whole memory is copied for every frame, so it gets no more room than
     // this text can take.
-    var memory = await _remember(voice, voice.length + tokens.length + most);
+    var memory = await pocketMemory(
+      _runtime,
+      voice,
+      voice.length + tokens.length + most,
+    );
     try {
       final first = await _listen(noFrame, read['embeddings']!, memory);
       _letGo([first.hidden, first.end, ...memory.values]);
       memory = first.memory;
       for (var i = 0; i < most; i++) {
-        final chances = noiseFor(chance, _frameSize, _temperature);
+        final chances = noiseFor(chance, pocketFrameSize, _temperature);
         // Asked for together, as each answer takes a while to come.
         final (last, noise) = await (
-          _runtime.floats(frame, [1, 1, _frameSize]),
-          _runtime.floats(chances, [1, _frameSize]),
+          _runtime.floats(frame, [1, 1, pocketFrameSize]),
+          _runtime.floats(chances, [1, pocketFrameSize]),
         ).wait;
         final step = await _listen(last, noText, memory);
         _letGo([last, ...memory.values]);
@@ -212,8 +230,8 @@ class PocketEngine extends SpeechEngine {
         ended = ended || score.single > _endScore;
         if (ended && left-- == 0) break;
         // The frame is the noise moved the whole way in one step.
-        frame = Float32List(_frameSize);
-        for (var j = 0; j < _frameSize; j++) {
+        frame = Float32List(pocketFrameSize);
+        for (var j = 0; j < pocketFrameSize; j++) {
           frame[j] = chances[j] + way[j];
         }
         frames.addAll(frame);
@@ -265,7 +283,7 @@ class PocketEngine extends SpeechEngine {
         },
     };
     try {
-      const most = _framesAtOnce * _frameSize;
+      const most = _framesAtOnce * pocketFrameSize;
       for (var from = 0; from < frames.length; from += most) {
         final part = Float32List.sublistView(
           frames,
@@ -274,8 +292,8 @@ class PocketEngine extends SpeechEngine {
         );
         final latent = await _runtime.floats(part, [
           1,
-          part.length ~/ _frameSize,
-          _frameSize,
+          part.length ~/ pocketFrameSize,
+          pocketFrameSize,
         ]);
         final outputs = await _decoder.run({'latent': latent, ...memory});
         await [latent, ...memory.values].dispose();
@@ -311,22 +329,6 @@ class PocketEngine extends SpeechEngine {
     return Isolate.run(() => PocketVoice.decode(File(path).readAsBytesSync()));
   }
 
-  /// A memory that holds [voice], with room for [moments] in all.
-  Future<Map<String, Tensor>> _remember(PocketVoice voice, int moments) async =>
-      {
-        for (var layer = 0; layer < _layers; layer++) ...{
-          'state_${layer * 3}': await _runtime.floats(
-            voice.layer(layer, moments),
-            [2, 1, moments, _heads, _headSize],
-          ),
-          'state_${layer * 3 + 1}': await _runtime.floats(Float32List(0), [0]),
-          'state_${layer * 3 + 2}': await _runtime.integers(
-            Int64List.fromList([voice.length]),
-            [1],
-          ),
-        },
-      };
-
   @override
   Future<void> close() async {
     for (final network in [_reader, _speaker, _painter, _decoder]) {
@@ -334,6 +336,28 @@ class PocketEngine extends SpeechEngine {
     }
   }
 }
+
+/// A memory that holds [voice], with room for [moments] in all.
+Future<Map<String, Tensor>> pocketMemory(
+  NeuralRuntime runtime,
+  PocketVoice voice,
+  int moments,
+) async => {
+  for (var layer = 0; layer < pocketLayers; layer++) ...{
+    'state_${layer * 3}': await runtime.floats(voice.layer(layer, moments), [
+      2,
+      1,
+      moments,
+      _heads,
+      _headSize,
+    ]),
+    'state_${layer * 3 + 1}': await runtime.floats(Float32List(0), [0]),
+    'state_${layer * 3 + 2}': await runtime.integers(
+      Int64List.fromList([voice.length]),
+      [1],
+    ),
+  },
+};
 
 /// A voice as its makers publish it: what each layer of the model remembers
 /// after hearing it.
@@ -348,7 +372,7 @@ class PocketVoice {
             as Map<String, dynamic>;
     var length = 0;
     final layers = <Float32List>[];
-    for (var layer = 0; layer < _layers; layer++) {
+    for (var layer = 0; layer < pocketLayers; layer++) {
       final heard =
           tensors['transformer.layers.$layer.self_attn/cache']
               as Map<String, dynamic>;
@@ -359,6 +383,41 @@ class PocketVoice {
       layers.add(bytes.buffer.asFloat32List());
     }
     return PocketVoice._(length, layers);
+  }
+
+  /// The file of a voice, from what each layer remembers of it.
+  static Uint8List encode(List<Float32List> memories) {
+    const each = 2 * _heads * _headSize;
+    var at = 0;
+    final header = utf8.encode(
+      jsonEncode({
+        for (final (layer, memory) in memories.indexed)
+          'transformer.layers.$layer.self_attn/cache': {
+            'dtype': 'F32',
+            'shape': [2, 1, memory.length ~/ each, _heads, _headSize],
+            'data_offsets': [at, at += memory.lengthInBytes],
+          },
+      }),
+    );
+    final length = ByteData(8)..setUint64(0, header.length, Endian.little);
+    final file = BytesBuilder()
+      ..add(length.buffer.asUint8List())
+      ..add(header);
+    for (final memory in memories) {
+      file.add(Uint8List.sublistView(memory));
+    }
+    return file.takeBytes();
+  }
+
+  /// The same voice, heard for its first [moments] only.
+  PocketVoice cutTo(int moments) {
+    const each = _heads * _headSize;
+    return PocketVoice._(moments, [
+      for (final heard in _memories)
+        Float32List(2 * moments * each)
+          ..setRange(0, moments * each, heard)
+          ..setRange(moments * each, 2 * moments * each, heard, length * each),
+    ]);
   }
 
   /// How many moments the voice was heard for.

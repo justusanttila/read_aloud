@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show internal;
 import 'package:path/path.dart' as p;
 
 import '../phonon/phonon_voice.dart';
@@ -49,19 +50,22 @@ class ModelStore {
   /// Whether every file of [model] is there. A file only gets its name once
   /// it has been checked, so the size is enough to look at here.
   Future<bool> isDownloaded(SpeechModel model) async =>
-      (await _missing(model)).isEmpty;
+      (await _missing(model, model.files)).isEmpty;
 
   /// How much of [model] is still to be downloaded: less than all of it when
   /// another model has brought some of its files, or a new version of the
   /// package added a few.
   Future<int> bytesMissing(SpeechModel model) async =>
-      _bytes(await _missing(model));
+      _bytes(await _missing(model, model.files));
 
   static int _bytes(List<ModelFile> files) =>
       files.fold(0, (sum, file) => sum + file.bytes);
 
-  Future<List<ModelFile>> _missing(SpeechModel model) async => [
-    for (final file in model.files)
+  Future<List<ModelFile>> _missing(
+    SpeechModel model,
+    List<ModelFile> files,
+  ) async => [
+    for (final file in files)
       if (!await _isThere(model, file)) file,
   ];
 
@@ -72,13 +76,28 @@ class ModelStore {
 
   /// Downloads what [model] still lacks and reports how much of that is done. A
   /// file that was cut short goes on from where it stopped.
-  Stream<DownloadProgress> download(SpeechModel model) async* {
+  Stream<DownloadProgress> download(SpeechModel model) =>
+      _download(model, model.files);
+
+  /// Whether [downloadCopier] has been done for [model].
+  Future<bool> hasCopier(SpeechModel model) async =>
+      model.copier != null && await _isThere(model, model.copier!);
+
+  /// Downloads what [model] needs to copy a voice (`copyVoice`), if it isn't
+  /// there yet.
+  Stream<DownloadProgress> downloadCopier(SpeechModel model) =>
+      _download(model, [?model.copier]);
+
+  Stream<DownloadProgress> _download(
+    SpeechModel model,
+    List<ModelFile> files,
+  ) async* {
     if (_running.containsKey(model.directory)) {
       throw StateError('${model.name} is already being downloaded.');
     }
     final client = _running[model.directory] = _httpClient();
     try {
-      final missing = await _missing(model);
+      final missing = await _missing(model, files);
       final total = _bytes(missing);
       var done = 0;
       yield DownloadProgress(done, total);
@@ -200,6 +219,12 @@ class ModelStore {
       throw ArgumentError.value(model.id, 'model', 'takes no voices');
     }
     checkPhononVoice(file);
+    await keepVoice(model, id, file);
+  }
+
+  /// Keeps the [file] of the voice [id], in the form that [model] reads.
+  @internal
+  Future<void> keepVoice(SpeechModel model, String id, Uint8List file) async {
     final target = _voice(model, id);
     await target.parent.create(recursive: true);
     // Whole or not at all, should the app end meanwhile.
@@ -208,13 +233,13 @@ class ModelStore {
     await part.rename(target.path);
   }
 
-  /// Deletes a voice that [addVoice] added.
+  /// Deletes a voice that [addVoice] or `copyVoice` added.
   Future<void> removeVoice(SpeechModel model, String id) async {
     final file = _voice(model, id);
     if (await file.exists()) await file.delete();
   }
 
-  /// Whether [addVoice] put the voice [id] on this device.
+  /// Whether [addVoice] or `copyVoice` put the voice [id] on this device.
   Future<bool> hasVoice(SpeechModel model, String id) =>
       _voice(model, id).exists();
 
@@ -232,7 +257,7 @@ class ModelStore {
         kept.addAll(other.files.map((file) => file.path));
       }
     }
-    for (final file in model.files) {
+    for (final file in [...model.files, ?model.copier]) {
       if (kept.contains(file.path)) continue;
       for (final path in [
         _file(model, file),

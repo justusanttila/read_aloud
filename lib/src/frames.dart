@@ -109,3 +109,25 @@ SpeechAudio withoutSilence(SpeechAudio audio) {
     audio.sampleRate,
   );
 }
+
+/// [samples], [from] a second, as [to] a second. What is too high for the new
+/// number is taken out first; it would come back as a false, lower tone.
+Float32List resampled(Float32List samples, int from, int to) {
+  if (from == to) return samples;
+  final ratio = to / from;
+  final band = min(1.0, ratio) * 0.95;
+  final reach = 16 / band;
+  final result = Float32List((samples.length * ratio).floor());
+  for (var i = 0; i < result.length; i++) {
+    final middle = i / ratio;
+    final last = min(samples.length - 1, (middle + reach).floor());
+    var sum = 0.0;
+    for (var j = max(0, (middle - reach).ceil()); j <= last; j++) {
+      final x = j - middle;
+      final wave = x == 0 ? band : sin(pi * band * x) / (pi * x);
+      sum += samples[j] * wave * (0.5 + 0.5 * cos(pi * x / reach));
+    }
+    result[i] = sum;
+  }
+  return result;
+}

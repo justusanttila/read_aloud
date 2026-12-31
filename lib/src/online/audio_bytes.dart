@@ -35,6 +35,27 @@ Future<SpeechAudio> audioOf(
   );
 }
 
+/// The sound in a WAV or MP3 [file] of the user's. Throws a [FormatException]
+/// when it is neither.
+Future<SpeechAudio> readRecording(Uint8List file) {
+  bool starts(List<int> mark) =>
+      file.length > mark.length &&
+      [
+        for (var i = 0; i < mark.length; i++) i,
+      ].every((i) => file[i] == mark[i]);
+  // Without a title an MP3 file starts with its first frame.
+  final isMp3 =
+      starts('ID3'.codeUnits) ||
+      (starts([0xFF]) && file.length > 2 && file[1] & 0xE6 == 0xE2);
+  if (!isMp3 && !starts('RIFF'.codeUnits)) {
+    throw const FormatException('Not a WAV or MP3 file');
+  }
+  return audioOf(
+    file,
+    contentType: isMp3 ? ContentType('audio', 'mpeg') : ContentType.text,
+  );
+}
+
 SpeechAudio _wav(Uint8List bytes) {
   final data = ByteData.sublistView(bytes);
   int? rate;

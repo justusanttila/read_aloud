@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:read_aloud/read_aloud.dart';
+import 'package:read_aloud/src/rests.dart' show cutAtSentences;
 
 /// Makes a second of sound with half a second of silence on both sides.
 class _Engine extends SpeechEngine {
@@ -15,6 +16,9 @@ class _Engine extends SpeechEngine {
 
   @override
   bool readsApart = false;
+
+  @override
+  bool readsPassages = false;
 
   @override
   bool get variesByTake => true;
@@ -56,7 +60,103 @@ class _Halting extends _Engine {
   );
 }
 
+/// Takes whole passages, and says each letter for ten milliseconds and each
+/// full stop, which it rests at, for twenty times as long.
+class _Storyteller extends _Engine {
+  _Storyteller() {
+    readsPassages = true;
+  }
+
+  @override
+  bool fits(String text, {required String voice}) => text.length <= 110;
+
+  @override
+  Future<SpeechAudio?> speak(
+    String text, {
+    required String voice,
+    double speed = 1,
+    int? steps,
+    int take = 0,
+  }) async {
+    read.add(text);
+    return SpeechAudio(
+      Float32List.fromList([
+        for (final letter in text.split(''))
+          ...List.filled(letter == '.' ? 200 : 10, letter == '.' ? 0 : 0.5),
+      ]),
+      1000,
+    );
+  }
+}
+
 void main() {
+  test('a storyteller reads passages, told sentence by sentence', () async {
+    const lines = [
+      'The gate was shut, and it had been for as many years as anyone there '
+          'could remember.',
+      'Nobody came. Nobody knew why.',
+      'Chapter Two',
+      'He ran. He hid.',
+    ];
+    final text = lines.join('\n');
+    final engine = _Storyteller();
+    final memory = SpeechMemory().over(engine, name: 'v');
+    Future<List<SpokenSentence>> tell([String? from]) => SpeechReader(memory)
+        .read(text, voice: 'v', from: from == null ? 0 : text.indexOf(from))
+        .toList();
+    String of(SpokenSentence sentence) =>
+        text.substring(sentence.start, sentence.end);
+    final sentences = await tell();
+
+    expect(engine.read, [
+      lines[0],
+      '${lines[1]}\n${lines[2]}',
+      lines[3],
+    ], reason: 'a title doesn’t run into the text');
+    expect(sentences.map(of), [
+      lines[0],
+      'Nobody came.',
+      'Nobody knew why.',
+      lines[2],
+      'He ran.',
+      'He hid.',
+    ]);
+    // Going back into a passage that was heard is no work.
+    engine.read.clear();
+    expect((await tell('He hid')).map(of), ['He hid.']);
+    expect(engine.read, isEmpty);
+    engine.read.clear();
+    expect((await tell('remember')).map(of).first, 'remember.');
+    // "Nobody came" and half the rest after it.
+    expect(sentences[1].audio.samples.length, closeTo(110 + 100, 1));
+    expect(sentences[1].pauseAfter, Duration.zero);
+    expect(sentences[2].audio.samples.length, closeTo(100 + 160 + 100, 11));
+    expect(sentences[0].pauseAfter.inMilliseconds, 670 - 80);
+    // A mark the voice didn't rest at is cut where it should be.
+    final parts = cutAtSentences(
+      SpeechAudio(Float32List(1000)..fillRange(0, 1000, 0.5), 1000),
+      'One two. Six ten.',
+      0,
+      [8, 17],
+    );
+    expect(
+      [for (final part in parts) part.samples.length],
+      [closeTo(480, 40), closeTo(520, 40)],
+    );
+  });
+
+  test('a storyteller starts with short pieces, so nobody waits', () async {
+    final engine = _Storyteller();
+    final sentences = await SpeechReader(
+      engine,
+    ).read('He ran away. ' * 24, voice: 'v').toList();
+    expect(
+      [for (final piece in engine.read) 'He'.allMatches(piece).length],
+      [1, 1, 1, 1, 1, 2, 1, 3, 5, 7, 1],
+    );
+    expect(sentences, hasLength(24));
+  });
+
   test(
     'reads a text sentence by sentence, knowing where each one is',
     () async {

@@ -171,6 +171,19 @@ void main() {
       expect(samples, inInclusiveRange(9600, 9600 + 4 * 576));
     });
 
+    test('a recording of the user’s is a WAV or MP3 file', () async {
+      final wav = await readRecording(wavBytes(sound));
+      expect((wav.sampleRate, wav.samples.length), (48000, 4800));
+      for (final other in ['fLaC and more', '', 'RIFF']) {
+        await expectLater(
+          Future.sync(
+            () => readRecording(Uint8List.fromList(utf8.encode(other))),
+          ),
+          throwsFormatException,
+        );
+      }
+    });
+
     test('anything else is refused', () {
       expect(
         audioOf(

@@ -21,7 +21,7 @@ export 'src/online/audio_bytes.dart' show readRecording;
 export 'src/online/online_model.dart';
 export 'src/online/online_speech.dart';
 export 'src/pocket/pocket_copier.dart'
-    show RecordingTooShort, copyVoice, shortestToCopy;
+    show RecordingTooShort, buildVoice, copyVoice, shortestToCopy;
 export 'src/reader.dart';
 export 'src/respellings.dart';
 export 'src/speech_engine.dart';

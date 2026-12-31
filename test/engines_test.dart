@@ -529,7 +529,7 @@ void main() {
       speech[i] = 0.01 * sin(i / 40);
     }
 
-    await copyVoice(
+    final copy = await copyVoice(
       SpeechModel.pocket,
       store,
       'mine',
@@ -560,6 +560,31 @@ void main() {
     );
     expect(voice.length, 3);
     expect(voice.layer(4, 3), everyElement(6));
+
+    // Another device makes the same voice of what was heard.
+    expect(copy.length, lessThan(2 * 1024 * 2 + 100));
+    runtime.runs.clear();
+    await buildVoice(
+      SpeechModel.pocket,
+      store,
+      'there',
+      copy,
+      runtime: runtime,
+    );
+    final (_, again) = runtime.runs.single;
+    expect(again['text_embeddings'], listener['text_embeddings']);
+    expect(again['text_embeddings'], everyElement(closeTo(3, 0.001)));
+    expect(await store.hasVoice(SpeechModel.pocket, 'there'), isTrue);
+    for (final wrong in [
+      copy.sublist(0, copy.length - 1),
+      Uint8List.fromList([...copy]..[13] = 50),
+      Uint8List(0),
+    ]) {
+      await expectLater(
+        buildVoice(SpeechModel.pocket, store, 'x', wrong, runtime: runtime),
+        throwsFormatException,
+      );
+    }
   });
 
   test('a voice is copied from whole words, and enough of them', () {

@@ -53,8 +53,9 @@ Pocket TTS can also copy a voice from a recording of 4 to 12 seconds, on the
 device. `ModelStore.downloadCopier` gets the part that listens (40 MB,
 [KevinAHM's ONNX export](https://huggingface.co/KevinAHM/pocket-tts-onnx),
 CC BY 4.0), `readRecording` opens a WAV or MP3 file, and `copyVoice` makes the
-voice, which is then used and removed like Phonon's own ones. The recording
-isn't kept. Kyutai forbids copying anyone's voice without their consent, so an
+voice, which is then used and removed like Phonon's own ones. It gives back what
+it heard (at most 0.3 MB), from which `buildVoice` makes the same voice
+on another device, without the 40 MB. The recording isn't kept. Kyutai forbids copying anyone's voice without their consent, so an
 app has to ask for that.
 
 Chatterbox reads in the voice of a recording, has no speed setting, and acts

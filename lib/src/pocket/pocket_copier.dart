@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
@@ -45,9 +46,13 @@ const shortestToCopy = Duration(seconds: 4);
 /// echo, the way of speaking. Nothing leaves the device, and the recording
 /// itself isn't kept.
 ///
+/// Gives back what the voice was made from, some 26 kilobytes a second: another
+/// device that has [model] makes the same voice of it with [buildVoice],
+/// without the recording or the copier.
+///
 /// The app has to make sure that whoever is heard agreed to it: the makers of
 /// the model require that.
-Future<void> copyVoice(
+Future<Uint8List> copyVoice(
   SpeechModel model,
   ModelStore store,
   String id,
@@ -74,6 +79,27 @@ Future<void> copyVoice(
     await ear.close();
   }
 
+  final copy = _packed(heard);
+  await buildVoice(model, store, id, copy, runtime: runtime, threads: threads);
+  return copy;
+}
+
+/// Makes the voice [id] for [model] of what [copyVoice] gave back, on this
+/// device or another. Throws a [FormatException] when it can't be read, as
+/// when a later version made it.
+Future<void> buildVoice(
+  SpeechModel model,
+  ModelStore store,
+  String id,
+  Uint8List copy, {
+  NeuralRuntime runtime = const OnnxNeuralRuntime(),
+  int? threads,
+}) async {
+  if (!model.copiesVoices) {
+    throw ArgumentError.value(model.id, 'model', 'copies no voices');
+  }
+  final heard = _unpacked(copy);
+  final directory = store.directoryOf(model).path;
   final speaker = p.join(directory, model.mainFile);
   // Every voice starts from the same first moment, which stands for the
   // beginning. It is taken from the voice that all have.
@@ -94,6 +120,43 @@ Future<void> copyVoice(
     await listener.close();
   }
   await store.keepVoice(model, id, PocketVoice.encode(memories));
+}
+
+/// How a copy starts, with the version of its form.
+final _copyMark = ascii.encode('pocket voice 1\n\n');
+
+/// What was [heard], in 16 bits a number after the largest of them: much finer
+/// than the model tells apart.
+Uint8List _packed(Float32List heard) {
+  final largest = heard.fold(0.0, (most, value) => max(most, value.abs()));
+  final data = ByteData(_copyMark.length + 4 + heard.length * 2)
+    ..setFloat32(_copyMark.length, largest, Endian.little);
+  final scale = largest == 0 ? 0.0 : 32767 / largest;
+  for (var i = 0; i < heard.length; i++) {
+    data.setInt16(
+      _copyMark.length + 4 + i * 2,
+      (heard[i] * scale).round(),
+      Endian.little,
+    );
+  }
+  return data.buffer.asUint8List()..setAll(0, _copyMark);
+}
+
+Float32List _unpacked(Uint8List copy) {
+  final start = _copyMark.length + 4;
+  final moment = pocketTextWidth * 2;
+  if (copy.length < start + moment ||
+      (copy.length - start) % moment != 0 ||
+      !_copyMark.indexed.every((mark) => copy[mark.$1] == mark.$2)) {
+    throw const FormatException('Not a copied voice');
+  }
+  final data = ByteData.sublistView(copy);
+  final scale = data.getFloat32(_copyMark.length, Endian.little) / 32767;
+  final heard = Float32List((copy.length - start) ~/ 2);
+  for (var i = 0; i < heard.length; i++) {
+    heard[i] = data.getInt16(start + i * 2, Endian.little) * scale;
+  }
+  return heard;
 }
 
 /// [recording] as the network wants it: 24,000 samples a second, from the

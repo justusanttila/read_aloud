@@ -531,6 +531,17 @@ void main() {
     expect(pocketText('—'), isNot(contains(RegExp('[a-z]'))));
   });
 
+  test('Pocket gets hums, cries and hyphens as they are written', () {
+    expect(pocketText('Mmm, nice. Hmmmmm? Nn.'), 'Mmm, nice. Hmmm? Hm.');
+    expect(pocketText('Kyaaaaaah! Gwaaah!'), 'Kyaaa! Gwaaa!');
+    expect(pocketText('Soooo yummm, Dogaaaan'), 'So yumm, Dogan.');
+    expect(
+      pocketText('Lv. 5 omui-sama re-entered.'),
+      'Level five omui-sama re-entered.',
+    );
+    expect(pocketText('oh-moo-ee'), 'Oh-moo-ee.');
+  });
+
   test('Chatterbox picks sound after sound until the voice ends', () async {
     await write('chatterbox-turbo/tokenizer.json', utf8.encode(_tokenizer));
     await write(

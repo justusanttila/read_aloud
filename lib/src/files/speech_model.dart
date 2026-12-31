@@ -44,6 +44,7 @@ class SpeechModel {
     this.hasSpeed = true,
     this.slowest = 0.5,
     this.fastest = 2,
+    this.joinsSyllables = true,
   });
 
   /// Stable, so apps can save which model was chosen.
@@ -78,6 +79,11 @@ class SpeechModel {
   /// nearest.
   final double slowest;
   final double fastest;
+
+  /// Whether a word that is written out for it as it sounds is read best with
+  /// the syllables in one, as "ohmooee". Otherwise it is given "oh-moo-ee"
+  /// (see `Respellings`).
+  final bool joinsSyllables;
 
   int get bytes => files.fold(0, (sum, file) => sum + file.bytes);
 
@@ -438,6 +444,7 @@ class SpeechModel {
     directory: 'pocket',
     mainFile: 'onnx/flow_lm_main_int8.onnx',
     hasSpeed: false,
+    joinsSyllables: false,
     source: _pocketSource,
     licence: 'CC BY 4.0',
     licenceUrl: 'https://huggingface.co/kyutai/pocket-tts',

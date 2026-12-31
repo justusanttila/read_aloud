@@ -100,6 +100,7 @@ final _groan = RegExp(
   caseSensitive: false,
   unicode: true,
 );
+final _long = RegExp(r'(m)\1{3,}', caseSensitive: false);
 final _stretched = RegExp(r'([aeiouyhwmnrsz])\1{2,}', caseSensitive: false);
 
 /// "Ufufufu", "Hehehe" and "Kukuku". Written in one word the laughs came out
@@ -156,7 +157,11 @@ const _currencies = {
 /// be expected to know: numbers and signs as words, straight quotation marks,
 /// no accents and nothing that isn't read out. What the model makes of the
 /// marks that are left is up to its engine.
-String plainText(String text) => text
+///
+/// The spellings of hums, cries and hyphened words are changed for a voice that
+/// stumbles over them. One that [readsSounds] is given them as they are
+/// written, only no longer than three letters of a kind.
+String plainText(String text, {bool readsSounds = false}) => text
     .replaceAll(RegExp('[“”„‟«»″]'), '"')
     .replaceAll(RegExp('[‘’‚‛′´`]'), "'")
     .replaceAll(RegExp('[‐‑‒－]'), '-')
@@ -175,9 +180,17 @@ String plainText(String text) => text
     .replaceAll(_mp, 'em pee')
     .replaceAllMapped(_lastLetter, _named)
     .replaceAllMapped(_nod, (match) => _like(match[0]!, 'hm, hm'))
-    .replaceAllMapped(_hum, (match) => _like(match[0]!, 'hm'))
+    .replaceAllMapped(
+      _hum,
+      (match) => readsSounds && match[0]!.toLowerCase().contains('m')
+          ? match[0]!.replaceAllMapped(_long, (long) => long[1]! * 3)
+          : _like(match[0]!, 'hm'),
+    )
     .replaceAllMapped(_groan, (match) => _like(match[0]!, 'ugh'))
-    .replaceAllMapped(_hyphened, _apart)
+    .replaceAllMapped(
+      _hyphened,
+      (match) => readsSounds ? match[0]! : _apart(match),
+    )
     .replaceAllMapped(_range, (match) {
       final (from, to) = (BigInt.parse(match[1]!), BigInt.parse(match[2]!));
       return '${match[1]}${from < to ? ' to ' : ' '}${match[2]}';
@@ -186,8 +199,15 @@ String plainText(String text) => text
     .replaceAll(_minus, 'minus ')
     .replaceAllMapped(_number, _spoken)
     .replaceAllMapped(_laugh, _laughed)
-    .replaceAllMapped(_scream, (match) => '${match[1]}a-aah')
-    .replaceAllMapped(_stretched, _shortened)
+    .replaceAllMapped(
+      _scream,
+      (match) => readsSounds ? '${match[1]}aa' : '${match[1]}a-aah',
+    )
+    .replaceAllMapped(
+      _stretched,
+      (match) =>
+          readsSounds && _staysLong(match) ? match[0]! : _shortened(match),
+    )
     .replaceAll(_stutter, '')
     .replaceAll('@', ' at ')
     .replaceAll('%', ' percent')
@@ -239,6 +259,17 @@ String _like(String written, String sound) =>
     written[0] == written[0].toUpperCase()
     ? sound[0].toUpperCase() + sound.substring(1)
     : sound;
+
+/// Whether the letters are the end of a cry or part of a hum, which a voice that
+/// reads those needs all of.
+bool _staysLong(Match match) => switch (match[1]!.toLowerCase()) {
+  'a' => _letter.matchAsPrefix(match.input.substring(match.end)) == null,
+  'm' =>
+    _hum
+        .allMatches(match.input)
+        .any((hum) => hum.start <= match.start && match.end <= hum.end),
+  _ => false,
+};
 
 /// A sound written long, as briefly as the word is written otherwise.
 String _shortened(Match match) {

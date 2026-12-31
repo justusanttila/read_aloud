@@ -1,4 +1,5 @@
 import 'english/pronouncer.dart';
+import 'files/speech_model.dart';
 import 'speech_engine.dart';
 
 /// Words that a voice says wrong, with how they sound written out in plain
@@ -7,10 +8,13 @@ import 'speech_engine.dart';
 class Respellings {
   /// Takes words, or a few words together, with how each is written out.
   /// Capitals and accents make no difference to which words are meant.
-  Respellings(Map<String, String> words) {
+  ///
+  /// The syllables are [joined] for most voices; [SpeechModel.joinsSyllables]
+  /// says whether for one on the device.
+  Respellings(Map<String, String> words, {bool joined = true}) {
     for (final MapEntry(key: word, value: written) in words.entries) {
       final key = _fold(word.trim()).text;
-      final said = spoken(written);
+      final said = spoken(written, joined: joined);
       if (key.isNotEmpty && said.isNotEmpty) _said[key] = said;
     }
     if (_said.isEmpty) return;
@@ -33,7 +37,9 @@ class Respellings {
   /// [written] as it is given to a voice. The syllables are joined: a voice
   /// makes one word of "ohmooee", but may stop within "oh-moo-ee", and spells
   /// out syllables in capitals. Single letters stay apart, to be spelled out.
-  static String spoken(String written) => written
+  /// A voice that isn't given them [joined] keeps the hyphens: it says
+  /// "chee-yoo-kee" whole, and loses a syllable of "cheeyookee".
+  static String spoken(String written, {bool joined = true}) => written
       .trim()
       .split(RegExp(r'\s+'))
       .map((word) {
@@ -41,7 +47,7 @@ class Respellings {
           ..removeWhere((part) => part.isEmpty);
         return parts.length < 2 || parts.every((part) => part.length == 1)
             ? parts.join()
-            : parts.join().toLowerCase();
+            : parts.join(joined ? '' : '-').toLowerCase();
       })
       .join(' ');
 

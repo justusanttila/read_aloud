@@ -44,6 +44,15 @@ void main() {
     expect(Respellings.spoken('-'), '');
   });
 
+  test('a voice can be given the syllables apart', () {
+    String apart(String written) => Respellings.spoken(written, joined: false);
+    expect(apart(' shee-roh-GAH‑nay '), 'shee-roh-gah-nay');
+    expect(apart('-lahn  jahn'), 'lahn jahn');
+    expect(apart('N-P-C'), 'NPC');
+    final words = Respellings({'Omui': 'oh-moo-ee'}, joined: false);
+    expect(words.apply('Omui’s Omui-sama'), 'oh-moo-ee’s oh-moo-ee-sama');
+  });
+
   test('a word is found with what hangs on it, but not in another', () {
     final words = Respellings({'Omui': 'oh-moo-ee', 'onee': 'oh-neh'});
     expect(

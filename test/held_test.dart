@@ -47,6 +47,15 @@ void main() {
     for (final part in heldParts(text)) (part.text, part.letters, part.after),
   ];
 
+  test('a voice that reads hums and cries holds them by itself', () {
+    List<(String, int)> parts(String text) => [
+      for (final part in heldParts(text, readsSounds: true))
+        (part.text, part.letters),
+    ];
+    expect(parts('Mmmm. Kyaaaa!'), [('Mmmm. Kyaaaa!', 0)]);
+    expect(parts('Nooooo!'), [('Nooooo!', 5)]);
+  });
+
   test('a long hum is held, a short one is not', () {
     expect(parts('She sighed. “Mmmmm...” Hmm, nice.'), [
       ('She sighed. ', 0, 0),
